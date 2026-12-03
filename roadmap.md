@@ -6,7 +6,15 @@
 - [x] Internal orders foundation, reports, settings and honest integration status
 - [x] Nine tests passed and all pages checked on desktop; mobile navigation and forms verified
 
+## Phase 1 — real AI Manager
+- [ ] Add an authenticated server-side LLM request through Lovable AI Gateway, with no browser secrets.
+- [ ] Replace guided mock responses while preserving Italian conversations and workspace history.
+- [ ] Coordinate the six agents with only AI Manager and Market Research AI-enabled.
+- [ ] Produce structured research plans separating verified facts, assumptions and unknowns; no external research claims or actions.
+- [ ] Preserve approvals and emergency stop; add loading, safe failures and success/failure tests.
+- [ ] Verify the real signed-in flow and report configuration still required.
+
 ## Next stages, outside this first MVP
-- Connect and verify a server-side LLM and real research sources before enabling agent execution.
+- Connect and verify real research sources before enabling external research execution.
 - Normalize domain tables and introduce protected team roles and immutable audit records before multi-user operations.
 - Connect Shopify, n8n, advertising, communications and payment providers separately, preserving human approvals.
