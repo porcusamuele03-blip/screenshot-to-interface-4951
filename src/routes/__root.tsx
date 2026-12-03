@@ -85,10 +85,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "AI Entrepreneur — Centro operativo aziendale" },
-      { name: "description", content: "Il centro operativo aziendale con gestione prodotti, finanze e approvazioni sotto il controllo del proprietario." },
+      {
+        name: "description",
+        content:
+          "Il centro operativo aziendale con gestione prodotti, finanze e approvazioni sotto il controllo del proprietario.",
+      },
       { name: "author", content: "AI Entrepreneur" },
       { property: "og:title", content: "AI Entrepreneur" },
-      { property: "og:description", content: "Il tuo centro operativo aziendale con il controllo del proprietario." },
+      {
+        property: "og:description",
+        content: "Il tuo centro operativo aziendale con il controllo del proprietario.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -98,7 +105,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -127,8 +137,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <BusinessProvider>
-        <Shell><Outlet /></Shell>
-        <Toaster theme="dark" />
+        <Shell>
+          <Outlet />
+        </Shell>
+        <Toaster theme="dark" position="top-right" duration={3000} closeButton />
       </BusinessProvider>
     </QueryClientProvider>
   );
