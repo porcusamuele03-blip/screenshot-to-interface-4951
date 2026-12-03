@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep versioned business domain records and pure financial rules in `src/features/business/model.ts`; presentation must derive metrics from records rather than hardcoded statistics.
+- The public application opens a session-only demo; signed-in owners explicitly create or load a separate empty Cloud workspace so demonstration records never become real data.
+- Persist the MVP as an owner-scoped business aggregate with revision-checked authenticated server functions; RLS isolates owners and revision checks prevent silent cross-tab overwrites. Split domain records into normalized tables before adding multi-user collaboration or integrations.
+- Agent execution and external tools remain disabled; task controls record manual statuses, and approvals only change internal decisions, keeping spending and external actions unavailable until separately integrated and secured.
+- Each content route owns its metadata; reusable business views live outside route files so navigation stays typed and leaf routes remain independently addressable.

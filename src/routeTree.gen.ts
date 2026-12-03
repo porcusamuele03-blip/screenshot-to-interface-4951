@@ -10,33 +10,167 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgentiRouteImport } from './routes/agenti'
+import { Route as ApprovazioniRouteImport } from './routes/approvazioni'
+import { Route as AutomazioniRouteImport } from './routes/automazioni'
+import { Route as EcommerceRouteImport } from './routes/ecommerce'
+import { Route as FinanzeRouteImport } from './routes/finanze'
+import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
+import { Route as ManagerRouteImport } from './routes/manager'
+import { Route as ProdottiRouteImport } from './routes/prodotti'
+import { Route as ReportRouteImport } from './routes/report'
+import { Route as ProdottiIdRouteImport } from './routes/prodotti_.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentiRoute = AgentiRouteImport.update({
+  id: '/agenti',
+  path: '/agenti',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApprovazioniRoute = ApprovazioniRouteImport.update({
+  id: '/approvazioni',
+  path: '/approvazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutomazioniRoute = AutomazioniRouteImport.update({
+  id: '/automazioni',
+  path: '/automazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EcommerceRoute = EcommerceRouteImport.update({
+  id: '/ecommerce',
+  path: '/ecommerce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinanzeRoute = FinanzeRouteImport.update({
+  id: '/finanze',
+  path: '/finanze',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImpostazioniRoute = ImpostazioniRouteImport.update({
+  id: '/impostazioni',
+  path: '/impostazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManagerRoute = ManagerRouteImport.update({
+  id: '/manager',
+  path: '/manager',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProdottiRoute = ProdottiRouteImport.update({
+  id: '/prodotti',
+  path: '/prodotti',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProdottiIdRoute = ProdottiIdRouteImport.update({
+  id: '/prodotti_/$id',
+  path: '/prodotti/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agenti': typeof AgentiRoute
+  '/approvazioni': typeof ApprovazioniRoute
+  '/automazioni': typeof AutomazioniRoute
+  '/ecommerce': typeof EcommerceRoute
+  '/finanze': typeof FinanzeRoute
+  '/impostazioni': typeof ImpostazioniRoute
+  '/manager': typeof ManagerRoute
+  '/prodotti': typeof ProdottiRoute
+  '/report': typeof ReportRoute
+  '/prodotti/$id': typeof ProdottiIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agenti': typeof AgentiRoute
+  '/approvazioni': typeof ApprovazioniRoute
+  '/automazioni': typeof AutomazioniRoute
+  '/ecommerce': typeof EcommerceRoute
+  '/finanze': typeof FinanzeRoute
+  '/impostazioni': typeof ImpostazioniRoute
+  '/manager': typeof ManagerRoute
+  '/prodotti': typeof ProdottiRoute
+  '/report': typeof ReportRoute
+  '/prodotti/$id': typeof ProdottiIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agenti': typeof AgentiRoute
+  '/approvazioni': typeof ApprovazioniRoute
+  '/automazioni': typeof AutomazioniRoute
+  '/ecommerce': typeof EcommerceRoute
+  '/finanze': typeof FinanzeRoute
+  '/impostazioni': typeof ImpostazioniRoute
+  '/manager': typeof ManagerRoute
+  '/prodotti': typeof ProdottiRoute
+  '/report': typeof ReportRoute
+  '/prodotti_/$id': typeof ProdottiIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/agenti'
+    | '/approvazioni'
+    | '/automazioni'
+    | '/ecommerce'
+    | '/finanze'
+    | '/impostazioni'
+    | '/manager'
+    | '/prodotti'
+    | '/report'
+    | '/prodotti/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/agenti'
+    | '/approvazioni'
+    | '/automazioni'
+    | '/ecommerce'
+    | '/finanze'
+    | '/impostazioni'
+    | '/manager'
+    | '/prodotti'
+    | '/report'
+    | '/prodotti/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/agenti'
+    | '/approvazioni'
+    | '/automazioni'
+    | '/ecommerce'
+    | '/finanze'
+    | '/impostazioni'
+    | '/manager'
+    | '/prodotti'
+    | '/report'
+    | '/prodotti_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgentiRoute: typeof AgentiRoute
+  ApprovazioniRoute: typeof ApprovazioniRoute
+  AutomazioniRoute: typeof AutomazioniRoute
+  EcommerceRoute: typeof EcommerceRoute
+  FinanzeRoute: typeof FinanzeRoute
+  ImpostazioniRoute: typeof ImpostazioniRoute
+  ManagerRoute: typeof ManagerRoute
+  ProdottiRoute: typeof ProdottiRoute
+  ReportRoute: typeof ReportRoute
+  ProdottiIdRoute: typeof ProdottiIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +182,91 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agenti': {
+      id: '/agenti'
+      path: '/agenti'
+      fullPath: '/agenti'
+      preLoaderRoute: typeof AgentiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/approvazioni': {
+      id: '/approvazioni'
+      path: '/approvazioni'
+      fullPath: '/approvazioni'
+      preLoaderRoute: typeof ApprovazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automazioni': {
+      id: '/automazioni'
+      path: '/automazioni'
+      fullPath: '/automazioni'
+      preLoaderRoute: typeof AutomazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ecommerce': {
+      id: '/ecommerce'
+      path: '/ecommerce'
+      fullPath: '/ecommerce'
+      preLoaderRoute: typeof EcommerceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/finanze': {
+      id: '/finanze'
+      path: '/finanze'
+      fullPath: '/finanze'
+      preLoaderRoute: typeof FinanzeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impostazioni': {
+      id: '/impostazioni'
+      path: '/impostazioni'
+      fullPath: '/impostazioni'
+      preLoaderRoute: typeof ImpostazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manager': {
+      id: '/manager'
+      path: '/manager'
+      fullPath: '/manager'
+      preLoaderRoute: typeof ManagerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prodotti': {
+      id: '/prodotti'
+      path: '/prodotti'
+      fullPath: '/prodotti'
+      preLoaderRoute: typeof ProdottiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prodotti_/$id': {
+      id: '/prodotti_/$id'
+      path: '/prodotti/$id'
+      fullPath: '/prodotti/$id'
+      preLoaderRoute: typeof ProdottiIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgentiRoute: AgentiRoute,
+  ApprovazioniRoute: ApprovazioniRoute,
+  AutomazioniRoute: AutomazioniRoute,
+  EcommerceRoute: EcommerceRoute,
+  FinanzeRoute: FinanzeRoute,
+  ImpostazioniRoute: ImpostazioniRoute,
+  ManagerRoute: ManagerRoute,
+  ProdottiRoute: ProdottiRoute,
+  ReportRoute: ReportRoute,
+  ProdottiIdRoute: ProdottiIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
