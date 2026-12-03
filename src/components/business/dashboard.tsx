@@ -269,7 +269,7 @@ export function Dashboard() {
           subtitle={
             demo
               ? "6 agenti specializzati · Simulazione"
-              : "6 agenti configurabili · AI non collegata"
+              : "Manager + Ricerca di mercato AI · Altri agenti manuali"
           }
           action={
             <Button asChild variant="ghost" size="icon">
@@ -422,7 +422,7 @@ export function Dashboard() {
         <Panel title="Dal tuo AI Manager" action={<Sparkles size={16} className="text-violet" />}>
           <div className="px-[22px] pb-5">
             <span className="status tone-violet">
-              {demo ? "Raccomandazione dimostrativa" : "AI non collegata"}
+              {demo ? "Raccomandazione dimostrativa" : "AI Manager · Fase 1"}
             </span>
             <h3 className="mt-4 text-sm font-medium">
               {demo ? "Un’opportunità da approfondire" : "Definisci il tuo prossimo obiettivo"}
@@ -430,7 +430,7 @@ export function Dashboard() {
             <p className="mt-2 text-xs leading-6 text-muted-foreground">
               {demo
                 ? "Gli accessori da scrivania mostrano margini interessanti nello scenario demo. Valuta i fornitori prima di aggiungere nuovi prodotti."
-                : "Organizza le attività del tuo team e registra le tue decisioni. Nessuna ricerca o esecuzione AI è attiva."}
+                : "Chiedi un’analisi e un piano di ricerca. Nessuna fonte esterna o azione operativa è collegata."}
             </p>
             <Button asChild variant="outline" size="sm" className="mt-4 text-[11px]">
               <Link to="/manager">

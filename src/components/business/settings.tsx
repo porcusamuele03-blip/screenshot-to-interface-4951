@@ -187,9 +187,9 @@ export function Settings() {
             {
               name: "Modello AI",
               icon: BrainCircuit,
-              active: false,
+              active: true,
               description:
-                "Da collegare: richieste sicure, istruzioni agenti e risultati con fonti. Nessuna chiamata LLM attiva.",
+                "AI Manager e Ricerca di mercato attivi per analisi e piani. Nessuna fonte esterna o azione operativa collegata.",
             },
             {
               name: "Shopify",

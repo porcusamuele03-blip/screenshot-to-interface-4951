@@ -374,7 +374,9 @@ export function Shell({ children }: { children: ReactNode }) {
             ? `${pending} richieste attendono la tua approvazione.`
             : "Nessuna richiesta in attesa."}
         </p>
-        <p className="text-xs text-warning">Modello AI e integrazioni esterne non collegati.</p>
+        <p className="text-xs text-warning">
+          Manager AI attivo. Fonti di ricerca e integrazioni esterne non collegate.
+        </p>
         <Button asChild variant="outline">
           <Link to="/approvazioni" onClick={() => setNotifications(false)}>
             Esamina richieste <ArrowRight />

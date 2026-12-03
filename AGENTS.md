@@ -33,5 +33,5 @@ use the editor.
 - Keep versioned business domain records and pure financial rules in `src/features/business/model.ts`; presentation must derive metrics from records rather than hardcoded statistics.
 - The public application opens a session-only demo; signed-in owners explicitly create or load a separate empty Cloud workspace so demonstration records never become real data.
 - Persist the MVP as an owner-scoped business aggregate with revision-checked authenticated server functions; RLS isolates owners and revision checks prevent silent cross-tab overwrites. Split domain records into normalized tables before adding multi-user collaboration or integrations.
-- Agent execution and external tools remain disabled; task controls record manual statuses, and approvals only change internal decisions, keeping spending and external actions unavailable until separately integrated and secured.
+- AI Manager and Market Research may generate authenticated, server-side analysis through Lovable AI Gateway; the other agents and all external tools remain manual or disabled. Approvals only change internal decisions, and no AI response may execute spending or external actions.
 - Each content route owns its metadata; reusable business views live outside route files so navigation stays typed and leaf routes remain independently addressable.

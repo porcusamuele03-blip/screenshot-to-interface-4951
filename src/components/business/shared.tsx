@@ -41,6 +41,7 @@ export function Status({ value }: { value: string }) {
     "Consegnato",
     "Spedito",
     "Disponibile",
+    "AI attiva",
   ].includes(value);
   const waiting = ["In attesa", "Da approvare", "In ricerca", "In lavorazione"].includes(value);
   return (
@@ -169,7 +170,7 @@ export function DemoBanner() {
     <div className="demo-banner border-border text-success">
       <span className="status-dot" />
       <strong>SPAZIO REALE</strong>
-      <p>Dati privati salvati. AI e azioni esterne non collegate.</p>
+      <p>Dati privati salvati. Manager AI attivo; fonti e azioni esterne non collegate.</p>
     </div>
   );
 }

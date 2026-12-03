@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
   Pause,
@@ -14,10 +15,12 @@ import {
   Sparkles,
   Send,
   Bot,
+  LoaderCircle,
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useBusiness } from "@/features/business/provider";
+import { askManager } from "@/features/business/manager.functions";
 import {
   agentDefinitions,
   newId,
@@ -251,7 +254,7 @@ export function Tasks() {
   );
 }
 export function Agents() {
-  const { state, change, busy } = useBusiness();
+  const { state, change, busy, demo } = useBusiness();
   const [detail, setDetail] = useState<string | null>(null);
   const [task, setTask] = useState(false);
   const agent = agentDefinitions.find((a) => a.id === detail);
@@ -277,7 +280,17 @@ export function Agents() {
                 <div className={`agent-symbol tone-${a.color}`}>
                   <AgentIcon id={a.id} />
                 </div>
-                <Status value={!enabled || state.settings.stopped ? "In pausa" : "Disponibile"} />
+                <Status
+                  value={
+                    !enabled || state.settings.stopped
+                      ? "In pausa"
+                      : a.id === "market"
+                        ? demo
+                          ? "Solo demo"
+                          : "AI attiva"
+                        : "Solo manuale"
+                  }
+                />
               </div>
               <h2 className="mt-5 font-display text-base font-semibold">{a.name}</h2>
               <p className="mt-2 min-h-10 text-xs leading-6 text-muted-foreground">
@@ -324,7 +337,11 @@ export function Agents() {
                 />
               </div>
               <p className="mt-4 text-[10px] text-muted-foreground">
-                Modello AI non collegato · Azioni esterne disabilitate
+                {a.id === "market"
+                  ? demo
+                    ? "Demo · L’AI si attiva soltanto nello spazio reale"
+                    : "AI attiva per pianificazione · Nessuna fonte esterna"
+                  : "Solo attività manuali in Fase 1 · Azioni esterne disabilitate"}
               </p>
             </div>
           );
@@ -334,7 +351,11 @@ export function Agents() {
         open={!!agent}
         onClose={() => setDetail(null)}
         title={agent?.name ?? "Agente"}
-        description="Configurazione modulare. Nessun modello o strumento esterno è autorizzato."
+        description={
+          agent?.id === "market"
+            ? "Agente AI attivo per analisi e piani. Nessuna fonte o azione esterna autorizzata."
+            : "In Fase 1 questo agente supporta soltanto attività manuali, senza esecuzione AI o strumenti esterni."
+        }
       >
         {agent && (
           <>
@@ -535,35 +556,63 @@ export function Approvals() {
   );
 }
 export function Manager() {
-  const { state, change, busy, demo } = useBusiness();
+  const { state, change, busy, demo, user, setAuthOpen, activate } = useBusiness();
   const [text, setText] = useState("");
   const [add, setAdd] = useState(false);
   const [objective, setObjective] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ask = useServerFn(askManager);
+
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
     const input = text.trim();
-    if (
-      await change((s) => {
+    if (!input || aiBusy) return;
+    if (demo) {
+      if (!user) {
+        setError("Accedi e attiva uno spazio reale per usare l’AI. Il tuo testo resta qui.");
+        setAuthOpen(true);
+      } else {
+        const activated = await activate();
+        setError(
+          activated
+            ? "Spazio reale pronto. Premi di nuovo Invio per parlare con l’AI Manager."
+            : "Spazio reale non attivato. Il tuo testo resta qui; verifica il messaggio mostrato.",
+        );
+      }
+      return;
+    }
+
+    setAiBusy(true);
+    setError("");
+    try {
+      const result = await ask({ data: { message: input } });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      const saved = await change((s) => {
         const date = new Date().toISOString();
         s.conversations.push(
           { id: newId(), role: "owner", text: input, date },
-          {
-            id: newId(),
-            role: "manager",
-            text: `PIANIFICAZIONE GUIDATA — NON È UNA RISPOSTA LLM\n\nObiettivo ricevuto: ${input}\n\nIpotesi: validare prima domanda, costi e rischi.\nRaccomandazione: assegna una ricerca di mercato, confronta i margini dei prodotti e verifica il budget.\n\nNessuna fonte esterna è stata consultata e nessuna azione è stata eseguita. Le attività possono essere create e aggiornate manualmente.`,
-            date,
-          },
+          { id: newId(), role: "manager", text: result.text, date },
         );
         return logChange(
           s,
-          "Obiettivo discusso nel piano guidato",
+          "Analisi AI completata",
           "task",
-          "Pianificazione basata su regole — AI non collegata",
+          "AI Manager + Ricerca di mercato · Nessuna fonte esterna o azione eseguita",
         );
-      })
-    )
-      setText("");
+      });
+      if (saved) setText("");
+      else setError("Risposta ricevuta ma non salvata. Ricarica e verifica la cronologia.");
+    } catch {
+      setError(
+        "Servizio AI non raggiungibile. Il tuo testo è ancora nel campo e nessuna risposta è stata salvata.",
+      );
+    } finally {
+      setAiBusy(false);
+    }
   }
   async function saveObjective(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -603,8 +652,12 @@ export function Manager() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.7fr_1fr]">
         <Panel
           title="Sala di controllo"
-          subtitle="Pianificazione guidata · Modello AI non collegato"
-          action={<span className="status tone-violet">Controllo manuale</span>}
+          subtitle="AI Manager + Ricerca di mercato · Nessuna fonte esterna collegata"
+          action={
+            <span className="status tone-violet">
+              {demo ? "Demo · Accesso richiesto" : "Fase 1 · AI attiva"}
+            </span>
+          }
         >
           <div className="flex min-h-96 flex-col">
             <div className="max-h-[520px] flex-1 space-y-4 overflow-y-auto p-[22px]">
@@ -617,8 +670,8 @@ export function Manager() {
                     Qual è il tuo prossimo obiettivo?
                   </h3>
                   <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-muted-foreground">
-                    Modello AI non collegato. Il piano guidato usa regole predefinite, non effettua
-                    ricerche e non esegue operazioni.
+                    L’AI Manager analizza la domanda e coordina il piano con Ricerca di mercato. Non
+                    consulta fonti esterne e non esegue operazioni.
                   </p>
                 </div>
               ) : (
@@ -627,7 +680,11 @@ export function Manager() {
                     <p
                       className={`mb-2 text-[10px] text-muted-foreground ${c.role === "owner" ? "text-right" : ""}`}
                     >
-                      {c.role === "owner" ? "Tu" : "Piano guidato · Non AI"}
+                      {c.role === "owner"
+                        ? "Tu"
+                        : c.text.startsWith("AI MANAGER")
+                          ? "AI Manager · Risposta AI"
+                          : "Piano guidato · Non AI"}
                     </p>
                     <div className={`chat-bubble ${c.role === "owner" ? "owner" : ""}`}>
                       {c.text}
@@ -635,27 +692,47 @@ export function Manager() {
                   </div>
                 ))
               )}
+              {aiBusy && (
+                <div
+                  role="status"
+                  className="flex items-center gap-3 text-xs text-muted-foreground"
+                >
+                  <LoaderCircle className="animate-spin text-primary" />
+                  <span>
+                    Il Manager sta preparando un piano con Ricerca di mercato. Nessuna ricerca
+                    esterna è in corso.
+                  </span>
+                </div>
+              )}
             </div>
-            <form onSubmit={send} className="flex gap-3 border-t border-border p-4">
-              <input
-                aria-label="Messaggio al Manager"
-                placeholder="Descrivi il tuo obiettivo aziendale…"
-                className="control-input"
-                value={text}
-                maxLength={2000}
-                onChange={(e) => setText(e.target.value)}
-                required
-              />
-              <Button
-                size="icon"
-                aria-label="Invia obiettivo"
-                title="Invia obiettivo"
-                type="submit"
-                disabled={busy || state.settings.stopped || !text.trim()}
-              >
-                <Send />
-              </Button>
-            </form>
+            <div className="border-t border-border p-4">
+              {error && (
+                <p role="alert" className="mb-3 text-xs leading-5 text-warning">
+                  {error}
+                </p>
+              )}
+              <form onSubmit={send} className="flex gap-3">
+                <input
+                  aria-label="Messaggio al Manager"
+                  placeholder="Descrivi il tuo obiettivo aziendale…"
+                  className="control-input"
+                  value={text}
+                  maxLength={2000}
+                  disabled={aiBusy || busy}
+                  onChange={(e) => setText(e.target.value)}
+                  required
+                />
+                <Button
+                  size="icon"
+                  aria-label="Invia obiettivo"
+                  title="Invia obiettivo"
+                  type="submit"
+                  disabled={aiBusy || busy || state.settings.stopped || !text.trim()}
+                >
+                  {aiBusy ? <LoaderCircle className="animate-spin" /> : <Send />}
+                </Button>
+              </form>
+            </div>
           </div>
         </Panel>
         <div className="space-y-5">

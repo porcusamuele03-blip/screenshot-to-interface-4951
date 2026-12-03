@@ -14,7 +14,7 @@ type Store = {
   authOpen: boolean;
   setAuthOpen: (v: boolean) => void;
   change: (fn: (s: BusinessState) => BusinessState) => Promise<boolean>;
-  activate: () => Promise<void>;
+  activate: () => Promise<boolean>;
   switchDemo: () => void;
 };
 const Context = createContext<Store | null>(null);
@@ -86,7 +86,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   async function activate() {
     if (!user) {
       setAuthOpen(true);
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -96,8 +96,10 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       setState(row.state);
       setDemo(false);
       toast.success("Spazio reale attivo. Nessun dato demo è stato importato.");
+      return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Attivazione non riuscita.");
+      return false;
     } finally {
       setBusy(false);
     }
