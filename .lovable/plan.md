@@ -34,11 +34,20 @@ Risposta in chat + pannello "Ricerche" (riuso dei pannelli esistenti)
 - Alternativa 2: **Perplexity** — risposte già sintetizzate, ma meno controllo sulle fonti grezze e sulla verifica delle citazioni.
 - Nessuna chiave inserita nell'app: il collegamento avviene tramite connettore, le credenziali restano sul server.
 
-## 3. Costi stimati (indicativi, da confermare sul listino del provider al collegamento)
-- Exa ricerca con estratti: circa 0,005–0,01 USD per query. Con 3 query per ricerca ≈ 0,02–0,03 USD.
-- Modello AI (Manager + sintesi): 2 chiamate per ricerca, consumate in crediti Lovable AI; ordine di pochi centesimi per ricerca.
-- Totale stimato: circa 0,03–0,08 USD per ricerca completa. Con il limite proposto di 20 ricerche al giorno: massimo ≈ 1,5 USD/giorno per proprietario.
-- Il costo reale di ogni chiamata viene registrato, non stimato.
+## Requisiti aggiuntivi approvati
+- Massimo 3 query per richiesta e 30 query al giorno per proprietario, controllati sul server prima di ogni chiamata.
+- Tetto Exa di 5 € al mese: prima di ogni chiamata il server somma il costo reale registrato nel mese più il costo massimo della chiamata; se supera 5 €, la ricerca viene rifiutata. Nessuna chiamata oltre il tetto, quindi nessun addebito oltre il limite autorizzato.
+- Supporto dal contenuto: ogni affermazione "verificata" deve includere una citazione testuale breve; il server controlla che la citazione compaia davvero nell'estratto restituito da quella fonte. Se non compare, l'affermazione viene declassata a ipotesi o scartata.
+- Recenza e affidabilità: query con indicazione "recente", data di pubblicazione mostrata, fonti senza data o vecchie segnalate nei limiti; preferenza per fonti istituzionali, stampa e siti ufficiali.
+- Riservatezza: le query vengono generate solo dalla domanda dell'utente; il server rimuove nome azienda, prezzi interni, costi, fornitori, budget e dati clienti prima dell'invio a Exa. Il contesto aziendale resta solo nel modello AI interno.
+- Errori: timeout per ogni chiamata, nessun nuovo tentativo automatico a pagamento, blocco delle richieste duplicate (una ricerca in corso per proprietario e stessa domanda entro pochi secondi rifiutata).
+- Pannello consumo: query del giorno, spesa Exa del mese su 5 €, numero di richieste AI.
+
+## 3. Costi effettivi
+- Exa, listino ufficiale: ricerca "auto" 7 USD ogni 1.000 richieste (0,007 USD a query, fino a 10 risultati), "lite" 4 USD ogni 1.000. Con 3 query per richiesta ≈ 0,021 USD; con 30 query al giorno ≈ 0,21 USD/giorno, circa 6,3 USD al mese: il tetto di 5 € interverrà prima e fermerà le ricerche.
+- Exa offre 10 USD di crediti gratuiti al mese collegando un proprio account; con il connettore gestito da Lovable il costo viene scalato dai crediti Lovable. La modalità viene scelta al collegamento e mostrata nel rapporto finale.
+- Ogni risposta Exa riporta il costo effettivo (campo costo in dollari), che viene registrato e convertito in euro con un tasso prudente fisso.
+- Gateway AI: 2 chiamate al modello per ricerca, addebitate in crediti Lovable in base ai token; non esiste un prezzo fisso per chiamata. Registrerò il consumo dei token per ogni richiesta e lo mostrerò nel pannello.
 
 ## 4. Modifiche al database
 - Nuova tabella **ricerche di mercato**: proprietario, spazio, domanda, query eseguite, stato (completata/fallita), rapporto strutturato, data.
@@ -49,7 +58,7 @@ Risposta in chat + pannello "Ricerche" (riuso dei pannelli esistenti)
 ## 5. Misure di sicurezza
 - Funzioni server autenticate; spazio caricato solo per il proprietario.
 - Blocco preventivo se: arresto di emergenza attivo, agente market sospeso, spazio demo/assente, limite superato.
-- Limiti lato server: max 3 query per ricerca, 20 ricerche al giorno e 200 al mese per proprietario (valori modificabili), una ricerca alla volta per proprietario. Superato il limite: messaggio chiaro, nessuna chiamata.
+- Limiti lato server: 3 query per richiesta, 30 query al giorno, 5 € al mese su Exa, una ricerca alla volta per proprietario. Superato il limite: messaggio chiaro, nessuna chiamata.
 - Contenuti web trattati come dati: racchiusi in blocchi delimitati, istruzioni del sistema che vietano di eseguire indicazioni presenti nelle pagine, estratti troncati, nessun link seguito automaticamente.
 - Classificazione: **verificato** = affermazione con citazione di un URL realmente restituito dal provider (controllata dal server; citazioni inventate vengono scartate); **stima** = valore derivato da fonti con calcolo dichiarato; **ipotesi** = ragionamento senza fonte.
 - Ogni rapporto riporta fonti, URL, data di consultazione e limiti (copertura, data delle fonti, lingua, assenza di dati).
@@ -57,9 +66,10 @@ Risposta in chat + pannello "Ricerche" (riuso dei pannelli esistenti)
 - Nessun acquisto, pagamento, pubblicazione o comunicazione: il codice non contiene alcuna chiamata di scrittura verso servizi esterni.
 
 ## 6. Test necessari
-- Unitari: limiti d'uso (sotto/oltre soglia), blocchi per arresto, agente sospeso e demo; scarto delle citazioni non presenti tra i risultati; classificazione verificato/stima/ipotesi.
+- Unitari: tetto di 5 €, 30 query/giorno, rimozione dei dati riservati dalle query, citazioni non presenti nel testo della fonte, richieste duplicate e timeout; limiti d'uso (sotto/oltre soglia), blocchi per arresto, agente sospeso e demo; scarto delle citazioni non presenti tra i risultati; classificazione verificato/stima/ipotesi.
 - Sicurezza: pagina con istruzioni malevole simulate che non alterano il comportamento né il formato.
 - Errori: provider non disponibile, crediti esauriti, risposta del modello non valida → nessun risultato salvato come riuscito.
+- Isolamento: un secondo account di prova non vede ricerche, fonti né consumi del primo.
 - Reali, con account di prova temporaneo: una ricerca vera (es. domanda e prezzi di un prodotto), controllo che gli URL esistano, salvataggio e ricarica, registrazione del costo, superamento del limite.
 - Regressione: tutti i 16 test esistenti.
 
