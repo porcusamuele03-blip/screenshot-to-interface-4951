@@ -36,25 +36,108 @@ export const delegationJsonSchema = {
 const areas = ["domanda", "tendenze", "concorrenza", "prezzi", "opportunita", "altro"] as const;
 const kinds = ["verificato", "stima", "ipotesi"] as const;
 
+// Single source of truth for report limits: used by the server validation and the AI prompt.
+export const REPORT_LIMITS = {
+  findings: 25,
+  unknowns: 10,
+  limits: 10,
+  summaryChars: 3000,
+  claimChars: 600,
+  quoteChars: 400,
+  methodChars: 400,
+  listItemChars: 400,
+  sourcesPerFinding: 5,
+} as const;
+
+const L = REPORT_LIMITS;
+const findingShape = {
+  area: z.enum(areas),
+  kind: z.enum(kinds),
+  claim: z.string().min(1),
+  sources: z.array(z.number().int()),
+  quote: z.string(),
+  method: z.string(),
+};
+/** Structure check only: oversize content is trimmed by normalizeReport, not rejected. */
+export const rawReportSchema = z.strictObject({
+  summary: z.string().min(1),
+  findings: z.array(z.strictObject(findingShape)),
+  unknowns: z.array(z.string()),
+  limits: z.array(z.string()),
+});
 export const reportSchema = z.strictObject({
-  summary: z.string().min(1).max(3000),
+  summary: z.string().min(1).max(L.summaryChars),
   findings: z
     .array(
       z.strictObject({
-        area: z.enum(areas),
-        kind: z.enum(kinds),
-        claim: z.string().min(1).max(600),
-        sources: z.array(z.number().int()).max(5),
-        quote: z.string().max(400),
-        method: z.string().max(400),
+        ...findingShape,
+        claim: z.string().min(1).max(L.claimChars),
+        sources: z.array(z.number().int()).max(L.sourcesPerFinding),
+        quote: z.string().max(L.quoteChars),
+        method: z.string().max(L.methodChars),
       }),
     )
-    .max(20),
-  unknowns: z.array(z.string().min(1).max(400)).max(10),
-  limits: z.array(z.string().min(1).max(400)).max(10),
+    .max(L.findings),
+  unknowns: z.array(z.string().min(1).max(L.listItemChars)).max(L.unknowns),
+  limits: z.array(z.string().min(1).max(L.listItemChars)).max(L.limits),
 });
 export type ResearchReport = z.infer<typeof reportSchema>;
 export type Finding = ResearchReport["findings"][number];
+
+export const reportLimitsPrompt = `Limiti obbligatori: al massimo ${L.findings} elementi in "findings", ${L.unknowns} in "unknowns" e ${L.limits} in "limits". "summary" al massimo ${L.summaryChars} caratteri; ogni "claim" al massimo ${L.claimChars}; "quote" e "method" al massimo ${L.quoteChars}; ogni voce di "unknowns" e "limits" al massimo ${L.listItemChars}; al massimo ${L.sourcesPerFinding} fonti per elemento. Se hai più contenuti, condensa e privilegia i dati verificati.`;
+
+function cut(value: string, max: number) {
+  return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+}
+
+/**
+ * Fits a structurally valid report into REPORT_LIMITS without discarding it.
+ * Keeps verified findings first; quotes are never shortened (a cut quote would
+ * fail citation validation), oversize quotes are dropped and the finding is then
+ * downgraded by validateFindings. Returns a description of every cut.
+ */
+export function normalizeReport(raw: z.infer<typeof rawReportSchema>) {
+  const truncations: string[] = [];
+  const order = { verificato: 0, stima: 1, ipotesi: 2 } as const;
+  let findings = raw.findings;
+  if (findings.length > L.findings) {
+    findings = findings
+      .map((f, i) => ({ f, i }))
+      .sort((a, b) => order[a.f.kind] - order[b.f.kind] || a.i - b.i)
+      .slice(0, L.findings)
+      .sort((a, b) => a.i - b.i)
+      .map((x) => x.f);
+    truncations.push(
+      `findings: ${raw.findings.length} > ${L.findings}, scartati ${raw.findings.length - L.findings} elementi (priorità ai dati verificati)`,
+    );
+  }
+  let longText = 0;
+  let longQuote = 0;
+  const fixed = findings.map((f) => {
+    const claim = cut(f.claim, L.claimChars);
+    const method = cut(f.method, L.methodChars);
+    if (claim !== f.claim || method !== f.method) longText++;
+    const quote = f.quote.length > L.quoteChars ? "" : f.quote;
+    if (quote !== f.quote) longQuote++;
+    return { ...f, claim, method, quote, sources: f.sources.slice(0, L.sourcesPerFinding) };
+  });
+  if (longText) truncations.push(`${longText} testi di elementi accorciati`);
+  if (longQuote) truncations.push(`${longQuote} citazioni troppo lunghe rimosse`);
+  const list = (name: "unknowns" | "limits", max: number) => {
+    const items = raw[name].map((v) => v.trim()).filter(Boolean);
+    if (items.length > max)
+      truncations.push(
+        `${name}: ${items.length} > ${max}, scartati ${items.length - max} elementi`,
+      );
+    return items.slice(0, max).map((v) => cut(v, L.listItemChars));
+  };
+  const unknowns = list("unknowns", L.unknowns);
+  const limits = list("limits", L.limits);
+  const summary = cut(raw.summary, L.summaryChars);
+  if (summary !== raw.summary) truncations.push("sintesi accorciata");
+  const report: ResearchReport = reportSchema.parse({ summary, findings: fixed, unknowns, limits });
+  return { report, truncations };
+}
 export const reportJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -197,6 +280,7 @@ export function formatResearchReport(input: {
   sources: ResearchSource[];
   queries: string[];
   downgraded: string[];
+  truncations?: string[];
   failedQueries: number;
   costEur: number;
 }) {
@@ -219,6 +303,11 @@ export function formatResearchReport(input: {
     ...(input.downgraded.length
       ? [
           `${input.downgraded.length} affermazioni non supportate dal testo delle fonti sono state declassate a ipotesi.`,
+        ]
+      : []),
+    ...(input.truncations?.length
+      ? [
+          `Il rapporto superava i limiti di formato ed è stato ridotto: ${input.truncations.join("; ")}.`,
         ]
       : []),
     ...(input.failedQueries

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyState } from "./model";
 import {
   prepareQueries,
+  REPORT_LIMITS,
   RESEARCH_LIMITS,
   sanitizeQuery,
   validateFindings,
@@ -169,6 +170,43 @@ describe("market research", () => {
     expect(out.text).toContain("Pubblicata: 2026-10-09");
     expect(out.text).toContain("declassate a ipotesi");
     expect(log.completed).toHaveLength(1);
+  });
+
+  it("trims a 30-finding report to the shared limits instead of discarding it", async () => {
+    const { store, log } = memoryStore();
+    const big = {
+      summary: "Sintesi.",
+      findings: Array.from({ length: 30 }, (_, i) =>
+        i === 29
+          ? { ...report.findings[0]! }
+          : {
+              area: "altro",
+              kind: "ipotesi",
+              claim: `Ipotesi ${i}`,
+              sources: [],
+              quote: "",
+              method: "",
+            },
+      ),
+      unknowns: Array.from({ length: 12 }, (_, i) => `Ignoto ${i}`),
+      limits: Array.from({ length: 11 }, (_, i) => `Limite ${i}`),
+    };
+    const out = await runMarketResearch({
+      state: state(),
+      message: "Concorrenza specialty?",
+      model: model(delegate, big),
+      search,
+      store,
+    });
+    expect(out.delegated).toBe(true);
+    const saved = log.completed[0] as ResearchReport & { truncations: string[] };
+    expect(saved.findings).toHaveLength(REPORT_LIMITS.findings);
+    expect(saved.unknowns).toHaveLength(REPORT_LIMITS.unknowns);
+    expect(saved.limits).toHaveLength(REPORT_LIMITS.limits);
+    // The verified finding is kept first and still passes citation validation.
+    expect(saved.findings.filter((f) => f.kind === "verificato")).toHaveLength(1);
+    expect(saved.truncations.join(" ")).toContain("30 > 25");
+    if (out.delegated) expect(out.text).toContain("è stato ridotto");
   });
 
   it("does not simulate results when every search fails", async () => {

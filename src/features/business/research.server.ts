@@ -8,7 +8,9 @@ import {
   prepareQueries,
   RESEARCH_LIMITS,
   reportJsonSchema,
-  reportSchema,
+  normalizeReport,
+  rawReportSchema,
+  reportLimitsPrompt,
   validateFindings,
   type ResearchSource,
 } from "./research";
@@ -45,7 +47,12 @@ export async function defaultModelCall(req: Parameters<ModelCall>[0]) {
   let deltas = "";
   let done = "";
   let tokens = 0;
-  for await (const event of stream as AsyncIterable<{ type: string; delta?: unknown; text?: unknown; response?: { usage?: { total_tokens?: number } } }>) {
+  for await (const event of stream as AsyncIterable<{
+    type: string;
+    delta?: unknown;
+    text?: unknown;
+    response?: { usage?: { total_tokens?: number } };
+  }>) {
     if (event.type === "response.output_text.delta" && typeof event.delta === "string")
       deltas += event.delta;
     if (event.type === "response.output_text.done" && typeof event.text === "string")
@@ -120,18 +127,38 @@ Regole:
 - Copri, quando possibile, domanda, tendenze, concorrenza, prezzi e opportunità.
 - Non inventare dati, fonti, URL, prezzi, clienti o fornitori. Se le fonti non bastano, dillo in "unknowns".
 - In "limits" indica copertura, attualità delle fonti, lingua e affidabilità.
-- Non proporre né eseguire acquisti, pagamenti, pubblicità, pubblicazioni o contatti.`;
+- Non proporre né eseguire acquisti, pagamenti, pubblicità, pubblicazioni o contatti.
+- ${reportLimitsPrompt}`;
 
+type Parsed<T> = { ok: true; data: T } | { ok: false; reason: string };
 function parseJson<T>(
   raw: string,
-  schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
-) {
+  schema: {
+    safeParse(
+      v: unknown,
+    ):
+      | { success: true; data: T }
+      | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } };
+  },
+): Parsed<T> {
+  let value: unknown;
   try {
-    const r = schema.safeParse(JSON.parse(raw));
-    return r.success ? r.data : null;
-  } catch {
-    return null;
+    value = JSON.parse(raw);
+  } catch (e) {
+    return {
+      ok: false,
+      reason: `invalid_json (${raw.length} chars): ${e instanceof Error ? e.message : "parse error"}`,
+    };
   }
+  const r = schema.safeParse(value);
+  if (r.success) return { ok: true, data: r.data };
+  return {
+    ok: false,
+    reason: r.error.issues
+      .slice(0, 5)
+      .map((i) => `${i.path.map(String).join(".") || "(root)"}: ${i.message}`)
+      .join("; "),
+  };
 }
 
 function clean(value: string) {
@@ -166,7 +193,9 @@ export async function runMarketResearch({
       schema: delegationJsonSchema,
     });
     await store.logAi(null, "delegation", r.tokens, true);
-    delegation = parseJson(r.text, delegationSchema);
+    const p = parseJson(r.text, delegationSchema);
+    if (!p.ok) console.error(`Research validation failed [delegation]: ${p.reason}`);
+    delegation = p.ok ? p.data : null;
   } catch (error) {
     await store.logAi(null, "delegation", 0, false);
     throw toManagerError(error);
@@ -240,13 +269,22 @@ export async function runMarketResearch({
       await store.logAi(id, "synthesis", 0, false);
       throw toManagerError(error);
     }
-    const parsed = parseJson(raw.text, reportSchema);
-    if (!parsed)
+    const parsed = parseJson(raw.text, rawReportSchema);
+    if (!parsed.ok) {
+      console.error(`Research validation failed [report ${id}]: ${parsed.reason}`);
       throw new ManagerRequestError(
         "L'agente ha restituito un rapporto non valido. Nessun risultato è stato salvato.",
       );
-    const { report, downgraded } = validateFindings(parsed, sources);
-    await store.complete(id, { ...report, downgraded, queries, costEur });
+    }
+    const { report: fitted, truncations } = normalizeReport(parsed.data);
+    if (truncations.length)
+      console.warn(`Research report trimmed [${id}]: ${truncations.join("; ")}`);
+    const { report, downgraded } = validateFindings(fitted, sources);
+    if (downgraded.length)
+      console.warn(
+        `Research findings downgraded [${id}]: ${downgraded.length} unsupported by source text`,
+      );
+    await store.complete(id, { ...report, downgraded, truncations, queries, costEur });
     return {
       delegated: true,
       researchId: id,
@@ -255,6 +293,7 @@ export async function runMarketResearch({
         sources,
         queries,
         downgraded,
+        truncations,
         failedQueries: failed,
         costEur,
       }),
