@@ -19,6 +19,12 @@
 - [x] Server-side quotas (3/request, 30/day, €5/month), usage panel, owner isolation, no simulated results
 - [x] 29 tests passed; real search verified with temporary accounts
 
+## Phase 3 — products, suppliers, multichannel
+- [x] Common agent engine, AI quotas, live emergency stop, new tables (suppliers, opportunities, offers, channels)
+- [x] Products and suppliers agent with Exa, verified facts, deterministic margins, two scores, blockers, channel catalog
+- [x] Manager coordination (≤2 agents, ≤3 queries), reuse of saved results, comparison, recovery
+- [x] Opportunities on Ricerca prodotti, AI usage panel, internal approvals; 64 tests; one real run verified
+
 ## Next stages, outside this first MVP
 - Normalize domain tables and introduce protected team roles and immutable audit records before multi-user operations.
 - Connect Shopify, n8n, advertising, communications and payment providers separately, preserving human approvals.

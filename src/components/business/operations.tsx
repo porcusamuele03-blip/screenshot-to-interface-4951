@@ -26,6 +26,7 @@ import {
   getResearchUsage,
 } from "@/features/business/manager.functions";
 import { missingResearch } from "@/features/business/research";
+import { AGENT_REGISTRY, type AgentId } from "@/features/agents/registry";
 import {
   agentDefinitions,
   newId,
@@ -289,7 +290,7 @@ export function Agents() {
                   value={
                     !enabled || state.settings.stopped
                       ? "In pausa"
-                      : a.id === "market"
+                      : AGENT_REGISTRY[a.id as AgentId]?.executable
                         ? demo
                           ? "Solo demo"
                           : "AI attiva"
@@ -342,11 +343,11 @@ export function Agents() {
                 />
               </div>
               <p className="mt-4 text-[10px] text-muted-foreground">
-                {a.id === "market"
+                {AGENT_REGISTRY[a.id as AgentId]?.executable
                   ? demo
                     ? "Demo · L’AI si attiva soltanto nello spazio reale"
-                    : "AI attiva per pianificazione · Nessuna fonte esterna"
-                  : "Solo attività manuali in Fase 1 · Azioni esterne disabilitate"}
+                    : "AI attiva · Ricerca web in sola lettura · Nessuna azione esterna"
+                  : "Solo attività manuali · Azioni esterne disabilitate"}
               </p>
             </div>
           );
@@ -357,9 +358,9 @@ export function Agents() {
         onClose={() => setDetail(null)}
         title={agent?.name ?? "Agente"}
         description={
-          agent?.id === "market"
-            ? "Agente AI attivo per analisi e piani. Nessuna fonte o azione esterna autorizzata."
-            : "In Fase 1 questo agente supporta soltanto attività manuali, senza esecuzione AI o strumenti esterni."
+          agent && AGENT_REGISTRY[agent.id as AgentId]?.executable
+            ? "Agente AI attivo: ricerca web reale in sola lettura, coordinata dal Manager. Nessun acquisto, pagamento, pubblicazione o contatto."
+            : "Questo agente supporta soltanto attività manuali, senza esecuzione AI o strumenti esterni."
         }
       >
         {agent && (
@@ -643,7 +644,7 @@ export function Manager() {
           s,
           "Analisi AI completata",
           "task",
-          result.text.startsWith("RICERCA DI MERCATO")
+          /^(RICERCA DI MERCATO|PRODOTTI E FORNITORI)/.test(result.text)
             ? "Ricerca web reale · Solo lettura, nessuna azione esterna"
             : "AI Manager · Piano senza ricerca esterna",
         );
@@ -802,14 +803,35 @@ export function Manager() {
                   </strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Richieste AI nel mese</span>
-                  <strong>{usage.aiRequests}</strong>
+                  <span className="text-muted-foreground">Chiamate AI oggi</span>
+                  <strong>
+                    {usage.aiToday} / {usage.aiDailyLimit}
+                  </strong>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Chiamate AI nel mese</span>
+                  <strong>
+                    {usage.aiRequests} / {usage.aiMonthlyLimit}
+                    {usage.aiFailed > 0 && ` (${usage.aiFailed} non riuscite)`}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Token AI (ingresso / uscita)</span>
+                  <strong>
+                    {usage.aiInputTokens.toLocaleString("it-IT")} / {usage.aiOutputTokens.toLocaleString("it-IT")}
+                  </strong>
+                </div>
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  I costi AI di esecuzione sono addebitati in crediti Lovable e non sono un tetto in euro. Ricerca web e AI sono separati dal budget commerciale di {state.settings.commerce.budget} € (pubblicità esclusa).
+                </p>
                 {usage.recent.length > 0 && (
                   <ul className="space-y-1 border-t border-border pt-3">
                     {usage.recent.map((r) => (
                       <li key={r.id} className="flex justify-between gap-3">
-                        <span className="min-w-0 truncate">{r.question}</span>
+                        <span className="min-w-0 truncate">
+                          {r.agent === "product" ? "Prodotti · " : ""}
+                          {r.question}
+                        </span>
                         <span className="shrink-0 text-muted-foreground">
                           {r.status === "completed"
                             ? "Completata"

@@ -14,6 +14,7 @@ import {
 } from "@/features/business/model";
 import { Button } from "@/components/ui/button";
 import { Panel, PageHeading, Modal, Empty, Status } from "./shared";
+import { RealOpportunities } from "./opportunities";
 
 export function Products() {
   const { state, change, busy } = useBusiness();
@@ -186,6 +187,7 @@ export function Products() {
           />
         )}
       </Panel>
+      <RealOpportunities />
       <Modal
         open={add}
         onClose={() => setAdd(false)}

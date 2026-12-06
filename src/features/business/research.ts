@@ -438,7 +438,30 @@ export function missingResearch<T extends { id: string; question: string }>(
         c.role === "owner" &&
         c.text.trim() === r.question.trim() &&
         conversations[i + 1]?.role === "manager" &&
-        conversations[i + 1]!.text.startsWith("RICERCA DI MERCATO"),
+        /^(RICERCA DI MERCATO|PRODOTTI E FORNITORI)/.test(conversations[i + 1]!.text),
     );
+  });
+}
+
+/**
+ * Groups completed runs of one owner message (same parent) into one chat entry:
+ * market first, then products. Runs without parent keep their own id (Fase 2 rows).
+ */
+export function groupRecoveredRuns(
+  runs: { id: string; parentId: string | null; agent: string; question: string; date: string; text: string }[],
+) {
+  const groups = new Map<string, typeof runs>();
+  for (const r of runs) {
+    const key = r.parentId ?? r.id;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.entries()].map(([id, list]) => {
+    const sorted = [...list].sort((a, b) => (a.agent === "market" ? -1 : 1) - (b.agent === "market" ? -1 : 1));
+    return {
+      id,
+      question: (sorted.find((r) => r.agent === "market") ?? sorted[0]!).question.replace(/^\[prodotti\] /, ""),
+      date: sorted.map((r) => r.date).sort().at(-1) ?? "",
+      text: sorted.map((r) => r.text).join("\n\n━━━━━━━━━━\n\n"),
+    };
   });
 }

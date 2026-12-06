@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+export const defaultCommerce = {
+  model: "dropshipping" as const,
+  budget: 100,
+  vatRate: 22,
+  purchaseVatDeductible: true,
+  returnRate: 10,
+  fixedMonthly: null,
+};
+
 export const productSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -45,6 +54,17 @@ export const stateSchema = z.object({
     operationLimit: z.number().nonnegative(),
     stopped: z.boolean(),
     notifications: z.boolean(),
+    // Commercial parameters (Fase 3). Budget excludes advertising; VAT and returns are configurable hypotheses.
+    commerce: z
+      .object({
+        model: z.enum(["dropshipping", "rivendita", "usato_privato"]),
+        budget: z.number().nonnegative(),
+        vatRate: z.number().min(0).max(50),
+        purchaseVatDeductible: z.boolean(),
+        returnRate: z.number().min(0).max(100),
+        fixedMonthly: z.number().nonnegative().nullable(),
+      })
+      .default(defaultCommerce),
   }),
   products: z.array(productSchema),
   tasks: z.array(taskSchema),
@@ -170,6 +190,7 @@ export function emptyState(): BusinessState {
       operationLimit: 0,
       stopped: false,
       notifications: true,
+      commerce: { ...defaultCommerce },
     },
     products: [],
     tasks: [],

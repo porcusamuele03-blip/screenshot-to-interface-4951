@@ -133,8 +133,8 @@ describe("AI Manager research requests", () => {
   it("gives the Manager all six agent roles but enables only Market Research in phase 1", () => {
     const instructions = managerInstructions();
     for (const agent of agentDefinitions) expect(instructions).toContain(agent.name);
-    expect(instructions).toContain('soltanto tu e l\'agente "market"');
-    expect(instructions).toContain("Gli altri cinque agenti");
+    expect(instructions).toContain('"market" (Ricerca di mercato) e "product" (Prodotti e fornitori)');
+    expect(instructions).toContain("Gli altri quattro agenti");
   });
 
   it("requires a structured research plan in the response contract", () => {

@@ -14,11 +14,13 @@ type ManagerStreamEvent = {
   type: string;
   delta?: unknown;
   text?: unknown;
+  response?: { usage?: { total_tokens?: number; input_tokens?: number; output_tokens?: number } | null };
 };
 
 type ManagerStreamRequest = {
   instructions: string;
   input: string;
+  signal?: AbortSignal;
 };
 
 type ManagerStreamFactory = (
@@ -50,7 +52,7 @@ export function managerInstructions() {
 Coordini questi sei agenti esistenti:
 ${team}
 
-FASE 1: soltanto tu e l'agente "market" (Ricerca di mercato) potete produrre questa analisi. Gli altri cinque agenti devono avere phase "Fase successiva" e non vengono eseguiti. L'agente market deve avere phase "Fase 1".
+Agenti attivi: soltanto tu, "market" (Ricerca di mercato) e "product" (Prodotti e fornitori) potete essere eseguiti; per loro phase "Fase 1" significa attivo. Gli altri quattro agenti devono avere phase "Fase successiva" e non vengono eseguiti.
 Il tuo compito è analizzare la domanda aziendale, riconoscere le informazioni mancanti e produrre un piano di ricerca strutturato. Non eseguire il piano.
 
 LIMITI TASSATIVI:
@@ -108,7 +110,8 @@ function managerContext(state: BusinessState, message: string) {
 }
 
 async function defaultStreamFactory(request: ManagerStreamRequest) {
-  return streamResponse({
+  return streamResponse(
+    {
     model: "openai/gpt-6.1-sol",
     instructions: request.instructions,
     input: [{ role: "user", content: request.input }],
@@ -120,7 +123,9 @@ async function defaultStreamFactory(request: ManagerStreamRequest) {
         strict: true,
       },
     },
-  });
+    },
+    request.signal ? { signal: request.signal } : undefined,
+  );
 }
 
 function gatewayFailure(error: GatewayError) {
@@ -144,11 +149,13 @@ export async function requestManagerPlan({
   state: untrustedState,
   message,
   streamFactory = defaultStreamFactory,
+  signal,
 }: {
   state: BusinessState;
   message: string;
   streamFactory?: ManagerStreamFactory;
-}): Promise<{ response: ManagerResponse; text: string }> {
+  signal?: AbortSignal;
+}): Promise<{ response: ManagerResponse; text: string; tokens: number; inputTokens: number; outputTokens: number }> {
   const state = stateSchema.parse(untrustedState);
   assertManagerAvailable(state);
 
@@ -156,15 +163,22 @@ export async function requestManagerPlan({
     const stream = await streamFactory({
       instructions: managerInstructions(),
       input: managerContext(state, message),
+      ...(signal ? { signal } : {}),
     });
     let deltas = "";
     let completedText = "";
+    const usage = { tokens: 0, inputTokens: 0, outputTokens: 0 };
     for await (const event of stream) {
       if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
         deltas += event.delta;
       }
       if (event.type === "response.output_text.done" && typeof event.text === "string") {
         completedText = event.text;
+      }
+      if (event.type === "response.completed" && event.response?.usage) {
+        usage.tokens = Number(event.response.usage.total_tokens ?? 0) || 0;
+        usage.inputTokens = Number(event.response.usage.input_tokens ?? 0) || 0;
+        usage.outputTokens = Number(event.response.usage.output_tokens ?? 0) || 0;
       }
     }
     const raw = completedText || deltas;
@@ -191,7 +205,7 @@ export async function requestManagerPlan({
         "Il modello ha restituito un formato non valido. Nessuna risposta è stata salvata.",
       );
     }
-    return { response: parsed.data, text: formatManagerResponse(parsed.data) };
+    return { response: parsed.data, text: formatManagerResponse(parsed.data), ...usage };
   } catch (error) {
     if (error instanceof ManagerRequestError) throw error;
     if (error instanceof GatewayError) throw new ManagerRequestError(gatewayFailure(error));

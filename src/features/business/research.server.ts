@@ -21,7 +21,11 @@ export type ModelCall = (req: {
   instructions: string;
   input: string;
   schema: Record<string, unknown>;
-}) => Promise<{ text: string; tokens: number }>;
+  signal?: AbortSignal;
+}) => Promise<{ text: string; tokens: number; inputTokens?: number; outputTokens?: number }>;
+
+/** Live emergency-stop / agent-switch check, run before external calls and saves. */
+export type RunGuard = { checkStop(): Promise<void> };
 
 export type SearchHit = { url: string; title: string; publishedAt: string | null; excerpt: string };
 export type SearchCall = (query: string) => Promise<{ hits: SearchHit[]; costUsd: number | null }>;
@@ -39,29 +43,39 @@ export type ResearchStore = {
 };
 
 export async function defaultModelCall(req: Parameters<ModelCall>[0]) {
-  const stream = await streamResponse({
-    model: "openai/gpt-6.1-sol",
-    instructions: req.instructions,
-    input: [{ role: "user", content: req.input }],
-    text: { format: { type: "json_schema", name: req.name, schema: req.schema, strict: true } },
-  });
+  const { AI_LIMITS } = await import("@/features/agents/registry");
+  const stream = await streamResponse(
+    {
+      model: "openai/gpt-6.1-sol",
+      instructions: req.instructions,
+      input: [{ role: "user", content: req.input }],
+      max_output_tokens: AI_LIMITS.maxOutputTokens,
+      text: { format: { type: "json_schema", name: req.name, schema: req.schema, strict: true } },
+    },
+    req.signal ? { signal: req.signal } : undefined,
+  );
   let deltas = "";
   let done = "";
   let tokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
   for await (const event of stream as AsyncIterable<{
     type: string;
     delta?: unknown;
     text?: unknown;
-    response?: { usage?: { total_tokens?: number } };
+    response?: { usage?: { total_tokens?: number; input_tokens?: number; output_tokens?: number } };
   }>) {
     if (event.type === "response.output_text.delta" && typeof event.delta === "string")
       deltas += event.delta;
     if (event.type === "response.output_text.done" && typeof event.text === "string")
       done = event.text;
-    if (event.type === "response.completed")
+    if (event.type === "response.completed") {
       tokens = Number(event.response?.usage?.total_tokens ?? 0) || 0;
+      inputTokens = Number(event.response?.usage?.input_tokens ?? 0) || 0;
+      outputTokens = Number(event.response?.usage?.output_tokens ?? 0) || 0;
+    }
   }
-  return { text: done || deltas, tokens };
+  return { text: done || deltas, tokens, inputTokens, outputTokens };
 }
 
 export async function exaSearch(
@@ -131,8 +145,8 @@ Regole:
 - Non proporre né eseguire acquisti, pagamenti, pubblicità, pubblicazioni o contatti.
 - ${reportLimitsPrompt}`;
 
-type Parsed<T> = { ok: true; data: T } | { ok: false; reason: string };
-function parseJson<T>(
+export type Parsed<T> = { ok: true; data: T } | { ok: false; reason: string };
+export function parseJson<T>(
   raw: string,
   schema: {
     safeParse(
@@ -162,7 +176,7 @@ function parseJson<T>(
   };
 }
 
-function clean(value: string) {
+export function clean(value: string) {
   return value.replace(/[<>]/g, " ");
 }
 
@@ -175,17 +189,22 @@ export async function runMarketResearch({
   model = defaultModelCall,
   search = exaSearch,
   store,
+  delegation: given,
+  guard,
 }: {
   state: BusinessState;
   message: string;
   model?: ModelCall;
   search?: SearchCall;
   store: ResearchStore;
+  /** Precomputed by the Manager coordination step; skips the delegation call. */
+  delegation?: { delegate: boolean; objective: string; queries: string[] };
+  guard?: RunGuard;
 }): Promise<ResearchOutcome> {
   assertManagerAvailable(state);
 
-  let delegation;
-  try {
+  let delegation = given ?? null;
+  if (!given) try {
     // Only the owner's question is sent: no confidential workspace data reaches the planner.
     const r = await model({
       name: "manager_delegation",
@@ -229,6 +248,7 @@ export async function runMarketResearch({
     let cost = 0;
     let anyCost = false;
     for (const q of queries) {
+      await guard?.checkStop();
       try {
         const r = await search(q);
         if (r.costUsd !== null) {
@@ -292,6 +312,7 @@ export async function runMarketResearch({
       console.warn(
         `Research findings downgraded [${id}]: ${downgraded.length} unsupported by source text`,
       );
+    await guard?.checkStop();
     await store.complete(id, {
       ...report,
       downgraded,
@@ -321,7 +342,7 @@ export async function runMarketResearch({
   }
 }
 
-function toManagerError(error: unknown) {
+export function toManagerError(error: unknown) {
   if (error instanceof ManagerRequestError) return error;
   if (error instanceof GatewayError) {
     console.error("Research gateway failure", error.toJSON());
@@ -358,13 +379,16 @@ export async function databaseStore(
   ownerId: string,
   businessId: string,
   question: string,
+  opts: { agent?: "market" | "product"; parentId?: string | null; usageByRunner?: boolean } = {},
 ): Promise<ResearchStore> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   return {
     async start(queries, reserveEur) {
-      const { data, error } = await db.rpc("start_market_research", {
+      const { data, error } = await db.rpc("start_agent_research", {
         p_owner: ownerId,
         p_business: businessId,
+        p_agent: opts.agent ?? "market",
+        p_parent: (opts.parentId ?? null) as string,
         p_question: question,
         p_queries: queries,
         p_reserve_eur: reserveEur,
@@ -372,7 +396,7 @@ export async function databaseStore(
         p_monthly_cap_eur: RESEARCH_LIMITS.monthlyCapEur,
       });
       if (error) {
-        console.error("start_market_research", error.message);
+        console.error("start_agent_research", error.message);
         return { ok: false, code: error.code === "23505" ? "running" : "error" };
       }
       const r = data as { ok: boolean; id?: string; code?: string };
@@ -447,6 +471,8 @@ export async function databaseStore(
       if (error) console.error(`DB write failed [fail ${id}]: ${error.message}`);
     },
     async logAi(id, kind, tokens, ok) {
+      // With the common engine every call is already recorded atomically by reserve_ai_call.
+      if (opts.usageByRunner) return;
       const { error } = await db.from("api_usage").insert({
         owner_id: ownerId,
         research_id: id,

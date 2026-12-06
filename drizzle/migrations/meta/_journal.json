@@ -15,6 +15,13 @@
       "when": 1796561428258,
       "tag": "0001_market_research_phase2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796578134800,
+      "tag": "0002_phase3_products_agents",
+      "breakpoints": true
     }
   ]
 }

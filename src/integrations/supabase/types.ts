@@ -20,7 +20,10 @@ export type Database = {
           cost_usd: number
           created_at: string
           id: string
+          input_tokens: number
           kind: string
+          model: string | null
+          output_tokens: number
           owner_id: string
           provider: string
           queries: number
@@ -34,7 +37,10 @@ export type Database = {
           cost_usd?: number
           created_at?: string
           id?: string
+          input_tokens?: number
           kind: string
+          model?: string | null
+          output_tokens?: number
           owner_id: string
           provider: string
           queries?: number
@@ -47,7 +53,10 @@ export type Database = {
           cost_usd?: number
           created_at?: string
           id?: string
+          input_tokens?: number
           kind?: string
+          model?: string | null
+          output_tokens?: number
           owner_id?: string
           provider?: string
           queries?: number
@@ -96,14 +105,64 @@ export type Database = {
         }
         Relationships: []
       }
+      channel_assessments: {
+        Row: {
+          channel: string
+          economics: NonNullable<Json>
+          id: string
+          opportunity_id: string
+          owner_id: string
+          reason: string
+          rule_checked_at: string | null
+          rule_source: string | null
+          status: string
+          technical_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          economics?: NonNullable<Json>
+          id?: string
+          opportunity_id: string
+          owner_id: string
+          reason?: string
+          rule_checked_at?: string | null
+          rule_source?: string | null
+          status: string
+          technical_status?: string
+        }
+        Update: {
+          channel?: string
+          economics?: NonNullable<Json>
+          id?: string
+          opportunity_id?: string
+          owner_id?: string
+          reason?: string
+          rule_checked_at?: string | null
+          rule_source?: string | null
+          status?: string
+          technical_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_assessments_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "product_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_research: {
         Row: {
+          agent: string
           business_id: string
           completed_at: string | null
           created_at: string
           error: string | null
           id: string
           owner_id: string
+          parent_id: string | null
           queries: string[]
           question: string
           report: Json | null
@@ -111,24 +170,28 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agent?: string
           business_id: string
           completed_at?: string | null
           created_at?: string
           error?: string | null
           id?: string
           owner_id: string
+          parent_id?: string | null
           queries?: string[]
           question: string
           report?: Json | null
           status?: string
         }
         Update: {
+          agent?: string
           business_id?: string
           completed_at?: string | null
           created_at?: string
           error?: string | null
           id?: string
           owner_id?: string
+          parent_id?: string | null
           queries?: string[]
           question?: string
           report?: Json | null
@@ -140,6 +203,140 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      opportunity_offers: {
+        Row: {
+          facts: NonNullable<Json>
+          id: string
+          kind: string
+          opportunity_id: string
+          owner_id: string
+          source_url: string
+          supplier_id: string | null
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          facts?: NonNullable<Json>
+          id?: string
+          kind?: string
+          opportunity_id: string
+          owner_id: string
+          source_url: string
+          supplier_id?: string | null
+          verified_at?: string
+        }
+        Update: {
+          facts?: NonNullable<Json>
+          id?: string
+          kind?: string
+          opportunity_id?: string
+          owner_id?: string
+          source_url?: string
+          supplier_id?: string | null
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opportunity_offers_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "product_opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opportunity_offers_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_opportunities: {
+        Row: {
+          alternatives: string[]
+          blockers: string[]
+          business_id: string
+          business_model: string
+          category: string
+          classification: string
+          created_at: string
+          economics: NonNullable<Json>
+          facts: NonNullable<Json>
+          id: string
+          name: string
+          owner_id: string
+          potential_score: number
+          prices_checked_at: string | null
+          reasons: NonNullable<Json>
+          reliability_class: string
+          reliability_score: number
+          research_id: string
+          risks: string[]
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternatives?: string[]
+          blockers?: string[]
+          business_id: string
+          business_model?: string
+          category?: string
+          classification?: string
+          created_at?: string
+          economics?: NonNullable<Json>
+          facts?: NonNullable<Json>
+          id?: string
+          name: string
+          owner_id: string
+          potential_score?: number
+          prices_checked_at?: string | null
+          reasons?: NonNullable<Json>
+          reliability_class?: string
+          reliability_score?: number
+          research_id: string
+          risks?: string[]
+          status?: string
+        }
+        Update: {
+          alternatives?: string[]
+          blockers?: string[]
+          business_id?: string
+          business_model?: string
+          category?: string
+          classification?: string
+          created_at?: string
+          economics?: NonNullable<Json>
+          facts?: NonNullable<Json>
+          id?: string
+          name?: string
+          owner_id?: string
+          potential_score?: number
+          prices_checked_at?: string | null
+          reasons?: NonNullable<Json>
+          reliability_class?: string
+          reliability_score?: number
+          research_id?: string
+          risks?: string[]
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_opportunities_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_opportunities_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "market_research"
             referencedColumns: ["id"]
           },
         ]
@@ -189,11 +386,84 @@ export type Database = {
           },
         ]
       }
+      suppliers: {
+        Row: {
+          created_at: string
+          domain: string
+          id: string
+          kind: string
+          name: string
+          notes: string
+          owner_id: string
+          research_id: string | null
+          url: string
+          verification: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domain: string
+          id?: string
+          kind?: string
+          name: string
+          notes?: string
+          owner_id: string
+          research_id?: string | null
+          url: string
+          verification?: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          id?: string
+          kind?: string
+          name?: string
+          notes?: string
+          owner_id?: string
+          research_id?: string | null
+          url?: string
+          verification?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "market_research"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      reserve_ai_call: {
+        Args: {
+          p_daily: number
+          p_global_monthly: number
+          p_kind: string
+          p_model: string
+          p_monthly: number
+          p_owner: string
+        }
+        Returns: Json
+      }
+      start_agent_research: {
+        Args: {
+          p_agent: string
+          p_business: string
+          p_daily_limit: number
+          p_monthly_cap_eur: number
+          p_owner: string
+          p_parent: string
+          p_queries: string[]
+          p_question: string
+          p_reserve_eur: number
+        }
+        Returns: Json
+      }
       start_market_research: {
         Args: {
           p_business: string
