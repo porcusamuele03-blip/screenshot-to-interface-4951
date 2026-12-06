@@ -86,6 +86,7 @@ export const stateSchema = z.object({
       role: z.enum(["owner", "manager"]),
       text: z.string(),
       date: z.string(),
+      researchId: z.string().optional(),
     }),
   ),
   sessions: z.number().nonnegative(),

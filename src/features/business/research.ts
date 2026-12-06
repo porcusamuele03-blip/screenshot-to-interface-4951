@@ -22,6 +22,42 @@ export const delegationSchema = z.strictObject({
   queries: z.array(z.string().min(1).max(300)).max(5),
 });
 export type Delegation = z.infer<typeof delegationSchema>;
+
+export const DELEGATION_LIMITS = { objectiveChars: 500, queryChars: 300 } as const;
+
+/**
+ * Fits the Manager's delegation into the limits the server accepts instead of
+ * rejecting it: extra queries are dropped (only queriesPerRequest are ever run),
+ * long texts are shortened. Returns a precise reason when the shape is invalid.
+ */
+export function normalizeDelegation(
+  raw: unknown,
+): { ok: true; data: Delegation; trimmed: string[] } | { ok: false; reason: string } {
+  if (!raw || typeof raw !== "object") return { ok: false, reason: "not an object" };
+  const r = raw as Record<string, unknown>;
+  if (typeof r["delegate"] !== "boolean") return { ok: false, reason: "delegate: not boolean" };
+  const trimmed: string[] = [];
+  const objective = typeof r["objective"] === "string" ? r["objective"].trim() : "";
+  if (objective.length > DELEGATION_LIMITS.objectiveChars) trimmed.push("objective too long");
+  const all = (Array.isArray(r["queries"]) ? r["queries"] : [])
+    .filter((q): q is string => typeof q === "string")
+    .map((q) => q.trim())
+    .filter(Boolean);
+  if (all.length > RESEARCH_LIMITS.queriesPerRequest)
+    trimmed.push(`queries: ${all.length} > ${RESEARCH_LIMITS.queriesPerRequest}`);
+  if (all.some((q) => q.length > DELEGATION_LIMITS.queryChars)) trimmed.push("query too long");
+  return {
+    ok: true,
+    trimmed,
+    data: {
+      delegate: r["delegate"],
+      objective: objective.slice(0, DELEGATION_LIMITS.objectiveChars),
+      queries: all
+        .slice(0, RESEARCH_LIMITS.queriesPerRequest)
+        .map((q) => q.slice(0, DELEGATION_LIMITS.queryChars)),
+    },
+  };
+}
 export const delegationJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -360,4 +396,49 @@ Ricerca web: ${input.costEur.toFixed(4)} € (${queries.length} query).
 
 LIMITI OPERATIVI
 Solo lettura di pagine pubbliche. Nessun acquisto, pagamento, pubblicazione, contatto o altra azione esterna è stata effettuata o autorizzata.`;
+}
+
+/** Rebuilds the chat text of a completed, stored research without any AI or Exa call. */
+export function rebuildResearchText(
+  stored: unknown,
+  sources: ResearchSource[],
+): string | null {
+  if (!stored || typeof stored !== "object") return null;
+  const r = stored as Record<string, unknown>;
+  const report = reportSchema.safeParse({
+    summary: r["summary"],
+    findings: r["findings"],
+    unknowns: r["unknowns"],
+    limits: r["limits"],
+  });
+  if (!report.success) return null;
+  const strings = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return formatResearchReport({
+    report: report.data,
+    sources,
+    queries: strings(r["queries"]),
+    downgraded: strings(r["downgraded"]),
+    truncations: strings(r["truncations"]),
+    failedQueries: typeof r["failedQueries"] === "number" ? r["failedQueries"] : 0,
+    costEur: Number(r["costEur"] ?? 0),
+  });
+}
+
+/** Completed researches whose report is not yet in the chat (by id, or by question + report). */
+export function missingResearch<T extends { id: string; question: string }>(
+  completed: T[],
+  conversations: { role: string; text: string; researchId?: string | undefined }[],
+): T[] {
+  const ids = new Set(conversations.map((c) => c.researchId).filter(Boolean));
+  return completed.filter((r) => {
+    if (ids.has(r.id)) return false;
+    return !conversations.some(
+      (c, i) =>
+        c.role === "owner" &&
+        c.text.trim() === r.question.trim() &&
+        conversations[i + 1]?.role === "manager" &&
+        conversations[i + 1]!.text.startsWith("RICERCA DI MERCATO"),
+    );
+  });
 }

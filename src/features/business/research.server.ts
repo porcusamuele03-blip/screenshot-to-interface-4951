@@ -3,7 +3,8 @@ import type { BusinessState } from "./model";
 import { assertManagerAvailable, ManagerRequestError } from "./manager.server";
 import {
   delegationJsonSchema,
-  delegationSchema,
+  DELEGATION_LIMITS,
+  normalizeDelegation,
   formatResearchReport,
   prepareQueries,
   RESEARCH_LIMITS,
@@ -114,7 +115,7 @@ export async function exaSearch(
 }
 
 const delegationInstructions = `Sei l'AI Manager. Rispondi solo con JSON. Decidi se la domanda richiede una ricerca web reale sul mercato (domanda, tendenze, concorrenza, prezzi, opportunità) da delegare all'agente Ricerca di mercato.
-Se sì: delegate=true, un obiettivo breve e da 1 a 3 query di ricerca generiche, in linguaggio naturale, che descrivano la pagina ideale e includano "recente" o l'anno quando utile, privilegiando fonti istituzionali, stampa di settore e siti ufficiali.
+Se sì: delegate=true, un obiettivo breve (massimo ${DELEGATION_LIMITS.objectiveChars} caratteri) e da 1 a ${RESEARCH_LIMITS.queriesPerRequest} query (massimo ${DELEGATION_LIMITS.queryChars} caratteri ciascuna) di ricerca generiche, in linguaggio naturale, che descrivano la pagina ideale e includano "recente" o l'anno quando utile, privilegiando fonti istituzionali, stampa di settore e siti ufficiali.
 Le query NON devono contenere dati riservati: nomi dell'azienda, fornitori, clienti, prezzi o costi interni, budget, email.
 Se la domanda riguarda solo organizzazione interna o pianificazione: delegate=false e queries vuoto.`;
 
@@ -193,8 +194,15 @@ export async function runMarketResearch({
       schema: delegationJsonSchema,
     });
     await store.logAi(null, "delegation", r.tokens, true);
-    const p = parseJson(r.text, delegationSchema);
+    let json: unknown = null;
+    try {
+      json = JSON.parse(r.text);
+    } catch {
+      console.error(`Research validation failed [delegation]: invalid_json (${r.text.length} chars)`);
+    }
+    const p = normalizeDelegation(json);
     if (!p.ok) console.error(`Research validation failed [delegation]: ${p.reason}`);
+    else if (p.trimmed.length) console.warn(`Delegation trimmed: ${p.trimmed.join("; ")}`);
     delegation = p.ok ? p.data : null;
   } catch (error) {
     await store.logAi(null, "delegation", 0, false);
@@ -284,7 +292,14 @@ export async function runMarketResearch({
       console.warn(
         `Research findings downgraded [${id}]: ${downgraded.length} unsupported by source text`,
       );
-    await store.complete(id, { ...report, downgraded, truncations, queries, costEur });
+    await store.complete(id, {
+      ...report,
+      downgraded,
+      truncations,
+      queries,
+      costEur,
+      failedQueries: failed,
+    });
     return {
       delegated: true,
       researchId: id,
@@ -372,18 +387,23 @@ export async function databaseStore(
         patch.cost_usd = costUsd;
         patch.cost_eur = costUsd * RESEARCH_LIMITS.usdToEur;
       }
-      const { data } = await db
+      const { data, error } = await db
         .from("api_usage")
         .update(patch)
         .eq("research_id", id)
         .eq("provider", "exa")
         .select("cost_eur")
         .maybeSingle();
+      if (error) {
+        // The conservative reservation stays recorded; report it as the cost.
+        console.error(`DB write failed [finishSearch ${id}]: ${error.message}`);
+        return RESEARCH_LIMITS.queriesPerRequest * RESEARCH_LIMITS.reservePerQueryEur;
+      }
       return Number(data?.cost_eur ?? 0);
     },
     async saveSources(id, sources) {
       if (!sources.length) return;
-      await db.from("research_sources").insert(
+      const { error } = await db.from("research_sources").insert(
         sources.map((s) => ({
           research_id: id,
           owner_id: ownerId,
@@ -395,9 +415,15 @@ export async function databaseStore(
           excerpt: s.excerpt,
         })),
       );
+      if (error) {
+        console.error(`DB write failed [saveSources ${id}]: ${error.message}`);
+        throw new ManagerRequestError(
+          "Le fonti della ricerca non sono state salvate. Nessun rapporto è stato mostrato.",
+        );
+      }
     },
     async complete(id, report) {
-      await db
+      const { error } = await db
         .from("market_research")
         .update({
           status: "completed",
@@ -405,16 +431,23 @@ export async function databaseStore(
           completed_at: new Date().toISOString(),
         })
         .eq("id", id);
+      if (error) {
+        console.error(`DB write failed [complete ${id}]: ${error.message}`);
+        throw new ManagerRequestError(
+          "Il rapporto non è stato salvato. Nessun risultato è stato mostrato.",
+        );
+      }
     },
     async fail(id, reason) {
-      await db
+      const { error } = await db
         .from("market_research")
         .update({ status: "failed", error: reason, completed_at: new Date().toISOString() })
         .eq("id", id)
         .eq("status", "running");
+      if (error) console.error(`DB write failed [fail ${id}]: ${error.message}`);
     },
     async logAi(id, kind, tokens, ok) {
-      await db.from("api_usage").insert({
+      const { error } = await db.from("api_usage").insert({
         owner_id: ownerId,
         research_id: id,
         provider: "ai_gateway",
@@ -422,6 +455,8 @@ export async function databaseStore(
         tokens,
         status: ok ? "ok" : "failed",
       });
+      // Usage logging must never hide a real result; log the failure precisely.
+      if (error) console.error(`DB write failed [logAi ${kind}]: ${error.message}`);
     },
   };
 }

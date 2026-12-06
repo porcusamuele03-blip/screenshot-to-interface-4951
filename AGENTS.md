@@ -37,3 +37,6 @@ use the editor.
 - Each content route owns its metadata; reusable business views live outside route files so navigation stays typed and leaf routes remain independently addressable.
 - Market Research web search runs only server-side through the Exa connector; quotas (3 queries/request, 30/day, €5/month global) are reserved atomically by `start_market_research` before any call, and research tables are owner-read-only with writes via the server client so users cannot forge results or usage.
 - Web page content is untrusted data: a "verificato" finding must quote text found in a cited source excerpt, otherwise the server downgrades it; queries are stripped of workspace-confidential data before leaving the server.
+- Manager and delegation output limits live in one shared config (`MANAGER_LIMITS`, `DELEGATION_LIMITS`, `REPORT_LIMITS`) used by both prompts and server normalization; oversize output is trimmed with a logged reason, never silently rejected.
+- Completed research reports are recoverable into chat from saved rows only (`getCompletedResearch` + `missingResearch` dedupe by researchId or question), never by re-running AI or Exa.
+- Every database write in research code checks its error: report/source writes abort the result, usage-log and failure writes log precisely without hiding a real result.

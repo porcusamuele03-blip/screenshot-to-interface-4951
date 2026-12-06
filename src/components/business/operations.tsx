@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -20,7 +20,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useBusiness } from "@/features/business/provider";
-import { askManager, getResearchUsage } from "@/features/business/manager.functions";
+import {
+  askManager,
+  getCompletedResearch,
+  getResearchUsage,
+} from "@/features/business/manager.functions";
+import { missingResearch } from "@/features/business/research";
 import {
   agentDefinitions,
   newId,
@@ -571,6 +576,35 @@ export function Manager() {
       .then(setUsage)
       .catch(() => setUsage(null));
   }, [demo, user, loadUsage]);
+  const loadCompleted = useServerFn(getCompletedResearch);
+  const recovered = useRef(false);
+  useEffect(() => {
+    // Recover completed reports missing from the chat (e.g. after a dropped connection).
+    if (demo || !user || recovered.current) return;
+    recovered.current = true;
+    loadCompleted()
+      .then(async (rows) => {
+        if (!missingResearch(rows, state.conversations).length) return;
+        const saved = await change((s) => {
+          const missing = missingResearch(rows, s.conversations).reverse();
+          for (const r of missing)
+            s.conversations.push(
+              { id: newId(), role: "owner", text: r.question, date: r.date },
+              { id: newId(), role: "manager", text: r.text, date: r.date, researchId: r.id },
+            );
+          return logChange(
+            s,
+            "Rapporto di ricerca recuperato",
+            "task",
+            "Recuperato dai dati salvati · Nessuna nuova ricerca o richiesta AI",
+          );
+        });
+        if (!saved) recovered.current = false;
+      })
+      .catch(() => {
+        recovered.current = false;
+      });
+  }, [demo, user, loadCompleted, state.conversations, change]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -603,7 +637,7 @@ export function Manager() {
         const date = new Date().toISOString();
         s.conversations.push(
           { id: newId(), role: "owner", text: input, date },
-          { id: newId(), role: "manager", text: result.text, date },
+          { id: newId(), role: "manager", text: result.text, date, researchId: result.researchId },
         );
         return logChange(
           s,

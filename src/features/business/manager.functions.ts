@@ -38,10 +38,11 @@ export const askManager = createServerFn({ method: "POST" })
         message: data.message,
         store,
       });
-      if (research.delegated) return { ok: true as const, text: research.text };
+      if (research.delegated)
+        return { ok: true as const, text: research.text, researchId: research.researchId };
       const result = await requestManagerPlan({ state: parsed.data, message: data.message });
       await store.logAi(null, "manager_plan", 0, true).catch(() => {});
-      return { ok: true as const, text: result.text };
+      return { ok: true as const, text: result.text, researchId: undefined };
     } catch (error) {
       return {
         ok: false as const,
@@ -91,4 +92,56 @@ export const getResearchUsage = createServerFn({ method: "POST" })
         date: r.created_at,
       })),
     };
+  });
+
+/**
+ * Completed researches of the signed-in owner, rebuilt from saved data only
+ * (no AI or Exa call), so the chat can recover reports lost on disconnection.
+ */
+export const getCompletedResearch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { rebuildResearchText } = await import("./research");
+    // RLS limits these reads to the signed-in owner's rows.
+    const { data: rows, error } = await context.supabase
+      .from("market_research")
+      .select("id,question,report,completed_at")
+      .eq("status", "completed")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) {
+      console.error(`Research recovery read failed: ${error.message}`);
+      return [];
+    }
+    if (!rows?.length) return [];
+    const { data: sources, error: sErr } = await context.supabase
+      .from("research_sources")
+      .select("research_id,position,url,title,published_at,accessed_at,excerpt")
+      .in(
+        "research_id",
+        rows.map((r) => r.id),
+      )
+      .order("position");
+    if (sErr) {
+      console.error(`Research recovery sources read failed: ${sErr.message}`);
+      return [];
+    }
+    return rows.flatMap((r) => {
+      const text = rebuildResearchText(
+        r.report,
+        (sources ?? [])
+          .filter((s) => s.research_id === r.id)
+          .map((s) => ({
+            id: s.position,
+            url: s.url,
+            title: s.title ?? "",
+            publishedAt: s.published_at,
+            accessedAt: s.accessed_at,
+            excerpt: s.excerpt,
+          })),
+      );
+      return text
+        ? [{ id: r.id, question: r.question, date: r.completed_at ?? "", text }]
+        : [];
+    });
   });

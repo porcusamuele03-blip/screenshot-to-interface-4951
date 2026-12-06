@@ -3,7 +3,8 @@ import { agentDefinitions, metrics, stateSchema, type BusinessState } from "./mo
 import {
   formatManagerResponse,
   managerResponseJsonSchema,
-  managerResponseSchema,
+  managerLimitsPrompt,
+  normalizeManagerResponse,
   type ManagerResponse,
 } from "./manager";
 
@@ -62,6 +63,8 @@ LIMITI TASSATIVI:
 - Il piano deve contenere da 1 a 6 passi concreti, ciascuno con informazione da reperire, categoria di fonte necessaria e risultato atteso. Scrivi nel testo che la fonte è da collegare o raccogliere, non che è disponibile.
 - In "coordination" restituisci esattamente una voce per ciascuno dei sei agenti. Per gli agenti futuri descrivi soltanto un possibile contributo successivo, senza eseguirlo.
 - Usa la cronologia per continuità, ma non trattare vecchie risposte o dati dimostrativi come fonti verificate.
+
+- ${managerLimitsPrompt}
 
 Restituisci esclusivamente JSON conforme allo schema richiesto.`;
 }
@@ -170,8 +173,20 @@ export async function requestManagerPlan({
         "Il modello non ha restituito una risposta utilizzabile. Il tuo testo non è stato salvato.",
       );
     }
-    const parsed = managerResponseSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) {
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch (e) {
+      console.error(
+        `Manager validation failed: invalid_json (${raw.length} chars): ${e instanceof Error ? e.message : "parse error"}`,
+      );
+      json = null;
+    }
+    const parsed = normalizeManagerResponse(json);
+    if (parsed.ok && parsed.trimmed.length)
+      console.warn(`Manager response trimmed: ${parsed.trimmed.join("; ")}`);
+    if (!parsed.ok && json !== null) console.error(`Manager validation failed: ${parsed.reason}`);
+    if (!parsed.ok) {
       throw new ManagerRequestError(
         "Il modello ha restituito un formato non valido. Nessuna risposta è stata salvata.",
       );

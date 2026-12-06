@@ -3,32 +3,102 @@ import { agentDefinitions } from "./model";
 
 const agentIdSchema = z.enum(["market", "product", "marketing", "sales", "support", "finance"]);
 
+// Single source of truth for Manager response limits: server validation and AI prompt.
+export const MANAGER_LIMITS = {
+  summaryChars: 4000,
+  listItems: 8,
+  unknowns: 10,
+  itemChars: 500,
+  planSteps: 6,
+  titleChars: 200,
+  sourceChars: 300,
+} as const;
+const M = MANAGER_LIMITS;
+
+export const managerLimitsPrompt = `Limiti di formato obbligatori: "summary" al massimo ${M.summaryChars} caratteri; al massimo ${M.listItems} voci in "verified" e in "assumptions", ${M.unknowns} in "unknowns"; ogni voce al massimo ${M.itemChars} caratteri; da 1 a ${M.planSteps} passi in "researchPlan" (titolo al massimo ${M.titleChars} caratteri, fonte al massimo ${M.sourceChars}). Se hai più contenuti, condensa.`;
+
 export const managerResponseSchema = z.strictObject({
-  summary: z.string().min(1).max(4000),
-  verified: z.array(z.string().min(1).max(500)).max(8),
-  assumptions: z.array(z.string().min(1).max(500)).max(8),
-  unknowns: z.array(z.string().min(1).max(500)).max(10),
+  summary: z.string().min(1).max(M.summaryChars),
+  verified: z.array(z.string().min(1).max(M.itemChars)).max(M.listItems),
+  assumptions: z.array(z.string().min(1).max(M.itemChars)).max(M.listItems),
+  unknowns: z.array(z.string().min(1).max(M.itemChars)).max(M.unknowns),
   researchPlan: z
     .array(
       z.strictObject({
-        title: z.string().min(1).max(200),
-        informationNeeded: z.string().min(1).max(500),
-        sourceRequired: z.string().min(1).max(300),
-        expectedOutput: z.string().min(1).max(500),
+        title: z.string().min(1).max(M.titleChars),
+        informationNeeded: z.string().min(1).max(M.itemChars),
+        sourceRequired: z.string().min(1).max(M.sourceChars),
+        expectedOutput: z.string().min(1).max(M.itemChars),
       }),
     )
     .min(1)
-    .max(6),
+    .max(M.planSteps),
   coordination: z
     .array(
       z.strictObject({
         agent: agentIdSchema,
-        contribution: z.string().min(1).max(500),
+        contribution: z.string().min(1).max(M.itemChars),
         phase: z.enum(["Fase 1", "Fase successiva"]),
       }),
     )
     .length(6),
 });
+
+function cut(value: string, max: number) {
+  return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+}
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/**
+ * Fits an oversize Manager response into MANAGER_LIMITS (trims lists and texts,
+ * drops empty items, keeps one coordination entry per agent). Returns null with a
+ * precise reason when the response cannot satisfy the schema.
+ */
+export function normalizeManagerResponse(
+  raw: unknown,
+): { ok: true; data: ManagerResponse; trimmed: string[] } | { ok: false; reason: string } {
+  if (!raw || typeof raw !== "object") return { ok: false, reason: "not an object" };
+  const r = raw as Record<string, unknown>;
+  const trimmed: string[] = [];
+  const list = (key: string, max: number) => {
+    const items = arr(r[key]).map(str).filter(Boolean);
+    if (items.length > max) trimmed.push(`${key}: ${items.length} > ${max}`);
+    return items.slice(0, max).map((v) => cut(v, M.itemChars));
+  };
+  const plan = arr(r["researchPlan"])
+    .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {}))
+    .map((x) => ({
+      title: cut(str(x["title"]), M.titleChars),
+      informationNeeded: cut(str(x["informationNeeded"]), M.itemChars),
+      sourceRequired: cut(str(x["sourceRequired"]), M.sourceChars),
+      expectedOutput: cut(str(x["expectedOutput"]), M.itemChars),
+    }));
+  if (plan.length > M.planSteps) trimmed.push(`researchPlan: ${plan.length} > ${M.planSteps}`);
+  const seen = new Set<unknown>();
+  const coordination = arr(r["coordination"])
+    .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {}))
+    .filter((x) => !seen.has(x["agent"]) && seen.add(x["agent"]))
+    .map((x) => ({ ...x, contribution: cut(str(x["contribution"]), M.itemChars) }));
+  const candidate = {
+    summary: cut(str(r["summary"]), M.summaryChars),
+    verified: list("verified", M.listItems),
+    assumptions: list("assumptions", M.listItems),
+    unknowns: list("unknowns", M.unknowns),
+    researchPlan: plan.slice(0, M.planSteps),
+    coordination,
+  };
+  const parsed = managerResponseSchema.safeParse(candidate);
+  if (!parsed.success)
+    return {
+      ok: false,
+      reason: parsed.error.issues
+        .slice(0, 5)
+        .map((i) => `${i.path.map(String).join(".") || "(root)"}: ${i.message}`)
+        .join("; "),
+    };
+  return { ok: true, data: parsed.data, trimmed };
+}
 
 export type ManagerResponse = z.infer<typeof managerResponseSchema>;
 
