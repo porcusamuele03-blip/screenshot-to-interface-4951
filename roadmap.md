@@ -14,7 +14,11 @@
 - [x] Preserve approvals and emergency stop; add loading, safe failures and success/failure tests.
 - [x] Verify the real signed-in flow and report configuration still required.
 
+## Phase 2 — real market research
+- [x] Exa web search via server, Manager delegation, cited sources with dates and limits
+- [x] Server-side quotas (3/request, 30/day, €5/month), usage panel, owner isolation, no simulated results
+- [x] 29 tests passed; real search verified with temporary accounts
+
 ## Next stages, outside this first MVP
-- Connect and verify real research sources before enabling external research execution.
 - Normalize domain tables and introduce protected team roles and immutable audit records before multi-user operations.
 - Connect Shopify, n8n, advertising, communications and payment providers separately, preserving human approvals.

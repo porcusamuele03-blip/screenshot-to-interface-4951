@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useBusiness } from "@/features/business/provider";
-import { askManager } from "@/features/business/manager.functions";
+import { askManager, getResearchUsage } from "@/features/business/manager.functions";
 import {
   agentDefinitions,
   newId,
@@ -563,6 +563,14 @@ export function Manager() {
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState("");
   const ask = useServerFn(askManager);
+  const loadUsage = useServerFn(getResearchUsage);
+  const [usage, setUsage] = useState<Awaited<ReturnType<typeof getResearchUsage>> | null>(null);
+  useEffect(() => {
+    if (demo || !user) return;
+    loadUsage()
+      .then(setUsage)
+      .catch(() => setUsage(null));
+  }, [demo, user, loadUsage]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -601,7 +609,9 @@ export function Manager() {
           s,
           "Analisi AI completata",
           "task",
-          "AI Manager + Ricerca di mercato · Nessuna fonte esterna o azione eseguita",
+          result.text.startsWith("RICERCA DI MERCATO")
+            ? "Ricerca web reale · Solo lettura, nessuna azione esterna"
+            : "AI Manager · Piano senza ricerca esterna",
         );
       });
       if (saved) setText("");
@@ -612,6 +622,10 @@ export function Manager() {
       );
     } finally {
       setAiBusy(false);
+      if (!demo)
+        loadUsage()
+          .then(setUsage)
+          .catch(() => {});
     }
   }
   async function saveObjective(e: FormEvent<HTMLFormElement>) {
@@ -652,10 +666,10 @@ export function Manager() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.7fr_1fr]">
         <Panel
           title="Sala di controllo"
-          subtitle="AI Manager + Ricerca di mercato · Nessuna fonte esterna collegata"
+          subtitle="AI Manager + Ricerca di mercato · Ricerca web in sola lettura"
           action={
             <span className="status tone-violet">
-              {demo ? "Demo · Accesso richiesto" : "Fase 1 · AI attiva"}
+              {demo ? "Demo · Accesso richiesto" : "Fase 2 · Ricerca reale"}
             </span>
           }
         >
@@ -670,8 +684,8 @@ export function Manager() {
                     Qual è il tuo prossimo obiettivo?
                   </h3>
                   <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-muted-foreground">
-                    L’AI Manager analizza la domanda e coordina il piano con Ricerca di mercato. Non
-                    consulta fonti esterne e non esegue operazioni.
+                    L’AI Manager analizza la domanda e, quando serve, delega a Ricerca di mercato
+                    una ricerca web reale con fonti citate. Non esegue operazioni commerciali.
                   </p>
                 </div>
               ) : (
@@ -682,9 +696,11 @@ export function Manager() {
                     >
                       {c.role === "owner"
                         ? "Tu"
-                        : c.text.startsWith("AI MANAGER")
-                          ? "AI Manager · Risposta AI"
-                          : "Piano guidato · Non AI"}
+                        : c.text.startsWith("RICERCA DI MERCATO")
+                          ? "Ricerca di mercato · Fonti web reali"
+                          : c.text.startsWith("AI MANAGER")
+                            ? "AI Manager · Risposta AI"
+                            : "Piano guidato · Non AI"}
                     </p>
                     <div className={`chat-bubble ${c.role === "owner" ? "owner" : ""}`}>
                       {c.text}
@@ -699,8 +715,8 @@ export function Manager() {
                 >
                   <LoaderCircle className="animate-spin text-primary" />
                   <span>
-                    Il Manager sta preparando un piano con Ricerca di mercato. Nessuna ricerca
-                    esterna è in corso.
+                    Il Manager sta valutando la domanda; se necessario Ricerca di mercato consulta
+                    il web in sola lettura.
                   </span>
                 </div>
               )}
@@ -736,6 +752,44 @@ export function Manager() {
           </div>
         </Panel>
         <div className="space-y-5">
+          {usage && (
+            <Panel title="Consumo ricerca" subtitle="Valori registrati sul server">
+              <div className="space-y-3 px-[22px] pb-6 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Query web oggi</span>
+                  <strong>
+                    {usage.dailyQueries} / {usage.dailyLimit}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Spesa ricerca web nel mese</span>
+                  <strong>
+                    {usage.monthlyEur.toFixed(3)} € / {usage.monthlyCapEur} €
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Richieste AI nel mese</span>
+                  <strong>{usage.aiRequests}</strong>
+                </div>
+                {usage.recent.length > 0 && (
+                  <ul className="space-y-1 border-t border-border pt-3">
+                    {usage.recent.map((r) => (
+                      <li key={r.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate">{r.question}</span>
+                        <span className="shrink-0 text-muted-foreground">
+                          {r.status === "completed"
+                            ? "Completata"
+                            : r.status === "failed"
+                              ? "Non riuscita"
+                              : "In corso"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Panel>
+          )}
           <Panel title="Obiettivo aziendale">
             <p className="px-[22px] pb-6 text-sm leading-7">
               {state.settings.objective || "Nessun obiettivo definito."}

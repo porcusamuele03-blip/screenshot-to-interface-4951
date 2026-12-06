@@ -14,6 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_usage: {
+        Row: {
+          cost_eur: number
+          cost_usd: number
+          created_at: string
+          id: string
+          kind: string
+          owner_id: string
+          provider: string
+          queries: number
+          research_id: string | null
+          status: string
+          tokens: number
+        }
+        ComputedFields: never
+        Insert: {
+          cost_eur?: number
+          cost_usd?: number
+          created_at?: string
+          id?: string
+          kind: string
+          owner_id: string
+          provider: string
+          queries?: number
+          research_id?: string | null
+          status?: string
+          tokens?: number
+        }
+        Update: {
+          cost_eur?: number
+          cost_usd?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          owner_id?: string
+          provider?: string
+          queries?: number
+          research_id?: string | null
+          status?: string
+          tokens?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_usage_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "market_research"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       businesses: {
         Row: {
           created_at: string
@@ -45,12 +96,116 @@ export type Database = {
         }
         Relationships: []
       }
+      market_research: {
+        Row: {
+          business_id: string
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          id: string
+          owner_id: string
+          queries: string[]
+          question: string
+          report: Json | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id: string
+          queries?: string[]
+          question: string
+          report?: Json | null
+          status?: string
+        }
+        Update: {
+          business_id?: string
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id?: string
+          queries?: string[]
+          question?: string
+          report?: Json | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_research_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      research_sources: {
+        Row: {
+          accessed_at: string
+          excerpt: string
+          id: string
+          owner_id: string
+          position: number
+          published_at: string | null
+          research_id: string
+          title: string | null
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          accessed_at?: string
+          excerpt?: string
+          id?: string
+          owner_id: string
+          position: number
+          published_at?: string | null
+          research_id: string
+          title?: string | null
+          url: string
+        }
+        Update: {
+          accessed_at?: string
+          excerpt?: string
+          id?: string
+          owner_id?: string
+          position?: number
+          published_at?: string | null
+          research_id?: string
+          title?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_sources_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "market_research"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      start_market_research: {
+        Args: {
+          p_business: string
+          p_daily_limit: number
+          p_monthly_cap_eur: number
+          p_owner: string
+          p_queries: string[]
+          p_question: string
+          p_reserve_eur: number
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
