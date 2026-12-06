@@ -663,7 +663,7 @@ export function Manager() {
           </Button>
         }
       />
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.7fr_1fr]">
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Panel
           title="Sala di controllo"
           subtitle="AI Manager + Ricerca di mercato · Ricerca web in sola lettura"
