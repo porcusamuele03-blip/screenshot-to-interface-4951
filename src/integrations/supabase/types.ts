@@ -241,6 +241,126 @@ export type Database = {
           },
         ]
       }
+      channel_listings: {
+        Row: {
+          approval_id: string
+          business_id: string
+          channel: string
+          created_at: string
+          error: string | null
+          external_id: string | null
+          id: string
+          idempotency_key: string
+          owner_id: string
+          price: number | null
+          status: string
+          title: string
+          updated_at: string
+          url: string | null
+          workflow_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_id: string
+          business_id: string
+          channel: string
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          idempotency_key: string
+          owner_id: string
+          price?: number | null
+          status?: string
+          title: string
+          updated_at?: string
+          url?: string | null
+          workflow_id?: string | null
+        }
+        Update: {
+          approval_id?: string
+          business_id?: string
+          channel?: string
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          idempotency_key?: string
+          owner_id?: string
+          price?: number | null
+          status?: string
+          title?: string
+          updated_at?: string
+          url?: string | null
+          workflow_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_listings_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: true
+            referencedRelation: "operation_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_listings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_listings_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_orders: {
+        Row: {
+          channel: string
+          currency: string
+          external_id: string
+          id: string
+          items: NonNullable<Json>
+          owner_id: string
+          placed_at: string | null
+          reference: string
+          status: string
+          synced_at: string
+          total: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          currency?: string
+          external_id: string
+          id?: string
+          items?: NonNullable<Json>
+          owner_id: string
+          placed_at?: string | null
+          reference?: string
+          status?: string
+          synced_at?: string
+          total?: number | null
+        }
+        Update: {
+          channel?: string
+          currency?: string
+          external_id?: string
+          id?: string
+          items?: NonNullable<Json>
+          owner_id?: string
+          placed_at?: string | null
+          reference?: string
+          status?: string
+          synced_at?: string
+          total?: number | null
+        }
+        Relationships: []
+      }
       market_research: {
         Row: {
           agent: string
@@ -678,6 +798,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_operation: {
+        Args: { p_id: string; p_owner: string }
+        Returns: Json
+      }
       claim_agent_task: { Args: { p_owner: string }; Returns: Json }
       consume_operation_approval: {
         Args: { p_hash: string; p_id: string; p_kind: string; p_owner: string }

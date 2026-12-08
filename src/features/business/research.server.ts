@@ -81,27 +81,34 @@ export async function defaultModelCall(req: Parameters<ModelCall>[0]) {
 export async function exaSearch(
   query: string,
 ): Promise<{ hits: SearchHit[]; costUsd: number | null }> {
+  // Direct Exa key (self-hosting) wins; otherwise the Lovable connector gateway. Same request and limits either way.
+  const direct = process.env["EXA_API_KEY"];
   const key = process.env["LOVABLE_API_KEY"];
   const conn = process.env["EXA_CONNECTION_KEY"];
-  if (!key || !conn)
+  if (!direct && (!key || !conn))
     throw new ManagerRequestError(
       "La ricerca web non è configurata. Nessuna ricerca è stata eseguita.",
     );
-  const res = await fetch("https://connector-gateway.lovable.dev/exa/search", {
+  const res = await fetch(
+    direct ? "https://api.exa.ai/search" : "https://connector-gateway.lovable.dev/exa/search",
+    {
     method: "POST",
     signal: AbortSignal.timeout(20000),
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "X-Connection-Api-Key": conn,
-      "Content-Type": "application/json",
-    },
+    headers: direct
+      ? { "x-api-key": direct, "Content-Type": "application/json" }
+      : {
+          Authorization: `Bearer ${key}`,
+          "X-Connection-Api-Key": conn!,
+          "Content-Type": "application/json",
+        },
     body: JSON.stringify({
       query,
       type: "auto",
       numResults: RESEARCH_LIMITS.resultsPerQuery,
       contents: { highlights: { maxCharacters: RESEARCH_LIMITS.excerptChars } },
     }),
-  });
+    },
+  );
   if (!res.ok) {
     console.error(`Exa search failed [${res.status}]: ${(await res.text()).slice(0, 500)}`);
     throw new Error(`exa_${res.status}`);

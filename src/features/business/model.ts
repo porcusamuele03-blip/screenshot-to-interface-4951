@@ -56,6 +56,10 @@ export const stateSchema = z.object({
     notifications: z.boolean(),
     // Periodic autonomy: off unless the owner turns it on. It only analyses, prepares and proposes.
     autonomy: z.boolean().default(false),
+    // Days between autonomous researches planned by the Manager (0 = never).
+    researchEveryDays: z.number().int().min(0).max(30).default(7),
+    // Channels whose rules the owner personally confirmed for the current business model.
+    confirmedChannels: z.array(z.string()).default([]),
     // Commercial parameters (Fase 3). Budget excludes advertising; VAT and returns are configurable hypotheses.
     commerce: z
       .object({
@@ -75,7 +79,8 @@ export const stateSchema = z.object({
     z.object({
       id: z.string(),
       date: z.string(),
-      type: z.enum(["revenue", "expense"]),
+      // capital = owner contribution, withdrawal = owner draw: neither is revenue, cost or profit.
+      type: z.enum(["revenue", "expense", "capital", "withdrawal"]),
       category: z.string(),
       description: z.string(),
       amount: z.number().nonnegative(),
@@ -193,6 +198,8 @@ export function emptyState(): BusinessState {
       stopped: false,
       notifications: true,
       autonomy: false,
+      researchEveryDays: 7,
+      confirmedChannels: [],
       commerce: { ...defaultCommerce },
     },
     products: [],

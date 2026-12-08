@@ -1,4 +1,4 @@
-import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
+import type { RawModel } from "@/features/agents/runner.server";
 import { agentDefinitions, metrics, stateSchema, type BusinessState } from "./model";
 import {
   formatManagerResponse,
@@ -9,23 +9,6 @@ import {
 } from "./manager";
 
 export class ManagerRequestError extends Error {}
-
-type ManagerStreamEvent = {
-  type: string;
-  delta?: unknown;
-  text?: unknown;
-  response?: { usage?: { total_tokens?: number; input_tokens?: number; output_tokens?: number } | null };
-};
-
-type ManagerStreamRequest = {
-  instructions: string;
-  input: string;
-  signal?: AbortSignal;
-};
-
-type ManagerStreamFactory = (
-  request: ManagerStreamRequest,
-) => Promise<AsyncIterable<ManagerStreamEvent>>;
 
 export function assertManagerAvailable(state: BusinessState) {
   if (state.settings.stopped) {
@@ -109,27 +92,9 @@ function managerContext(state: BusinessState, message: string) {
   });
 }
 
-async function defaultStreamFactory(request: ManagerStreamRequest) {
-  return streamResponse(
-    {
-    model: "openai/gpt-6.1-sol",
-    instructions: request.instructions,
-    input: [{ role: "user", content: request.input }],
-    text: {
-      format: {
-        type: "json_schema",
-        name: "manager_research_plan",
-        schema: managerResponseJsonSchema,
-        strict: true,
-      },
-    },
-    },
-    request.signal ? { signal: request.signal } : undefined,
-  );
-}
-
-function gatewayFailure(error: GatewayError) {
-  console.error("AI Manager gateway failure", error.toJSON());
+/** Provider failures carry a code whatever the vendor: the Manager never depends on a vendor SDK. */
+function providerFailure(error: { code: string; message?: string }) {
+  console.error(`AI Manager provider failure [${error.code}]: ${error.message ?? ""}`);
   if (error.code === "payment_required") {
     return "Crediti AI insufficienti. Il proprietario dello spazio deve ripristinare i crediti prima di riprovare.";
   }
@@ -148,40 +113,33 @@ function gatewayFailure(error: GatewayError) {
 export async function requestManagerPlan({
   state: untrustedState,
   message,
-  streamFactory = defaultStreamFactory,
+  model,
   signal,
 }: {
   state: BusinessState;
   message: string;
-  streamFactory?: ManagerStreamFactory;
+  /** Defaults to the provider chosen in agents/provider.server.ts. */
+  model?: RawModel;
   signal?: AbortSignal;
 }): Promise<{ response: ManagerResponse; text: string; tokens: number; inputTokens: number; outputTokens: number }> {
   const state = stateSchema.parse(untrustedState);
   assertManagerAvailable(state);
 
   try {
-    const stream = await streamFactory({
+    const call = model ?? (await (await import("@/features/agents/provider.server")).createRawModel());
+    const out = await call({
+      name: "manager_research_plan",
       instructions: managerInstructions(),
       input: managerContext(state, message),
+      schema: managerResponseJsonSchema as unknown as Record<string, unknown>,
       ...(signal ? { signal } : {}),
     });
-    let deltas = "";
-    let completedText = "";
-    const usage = { tokens: 0, inputTokens: 0, outputTokens: 0 };
-    for await (const event of stream) {
-      if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
-        deltas += event.delta;
-      }
-      if (event.type === "response.output_text.done" && typeof event.text === "string") {
-        completedText = event.text;
-      }
-      if (event.type === "response.completed" && event.response?.usage) {
-        usage.tokens = Number(event.response.usage.total_tokens ?? 0) || 0;
-        usage.inputTokens = Number(event.response.usage.input_tokens ?? 0) || 0;
-        usage.outputTokens = Number(event.response.usage.output_tokens ?? 0) || 0;
-      }
-    }
-    const raw = completedText || deltas;
+    const raw = out.text;
+    const usage = {
+      tokens: out.tokens,
+      inputTokens: out.inputTokens ?? 0,
+      outputTokens: out.outputTokens ?? 0,
+    };
     if (!raw) {
       throw new ManagerRequestError(
         "Il modello non ha restituito una risposta utilizzabile. Il tuo testo non è stato salvato.",
@@ -208,7 +166,11 @@ export async function requestManagerPlan({
     return { response: parsed.data, text: formatManagerResponse(parsed.data), ...usage };
   } catch (error) {
     if (error instanceof ManagerRequestError) throw error;
-    if (error instanceof GatewayError) throw new ManagerRequestError(gatewayFailure(error));
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string")
+      throw new ManagerRequestError(
+        providerFailure({ code, message: error instanceof Error ? error.message : "" }),
+      );
     console.error("AI Manager response failure", error instanceof Error ? error.name : "Unknown");
     throw new ManagerRequestError(
       "Risposta AI non disponibile. Il tuo testo è ancora nel campo e non è stata salvata alcuna risposta.",

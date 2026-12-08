@@ -3,7 +3,7 @@
  * Every input carries its status; a missing essential input makes the result
  * "non calcolabile" instead of being guessed. Contribution margin is NOT net profit.
  */
-export type ValueStatus = "verificato" | "stima" | "parametro" | "mancante";
+export type ValueStatus = "verificato" | "stima" | "parametro" | "manuale" | "mancante";
 export type Input = { value: number | null; status: ValueStatus; note?: string };
 
 export const known = (value: number, status: ValueStatus = "verificato", note?: string): Input => ({

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { manualSchema } from "@/features/business/manual";
 
 const fail = async (e: unknown, fallback: string) => {
   const { ManagerRequestError } = await import("@/features/business/manager.server");
@@ -166,5 +167,104 @@ export const addAgentTask = createServerFn({ method: "POST" })
       return { ok: true as const };
     } catch (e) {
       return fail(e, "Attività non aggiunta. Riprova.");
+    }
+  });
+
+/** Integrations: what is configured, what was sent to the channels and what was read from them. No secret leaves the server. */
+export const getIntegrations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { integrationStatus } = await import("@/features/channels/connect.server");
+      const [listings, orders] = await Promise.all([
+        context.supabase
+          .from("channel_listings")
+          .select("id,channel,title,price,status,external_id,url,error,updated_at")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        context.supabase
+          .from("channel_orders")
+          .select("id,channel,reference,status,total,currency,placed_at")
+          .order("placed_at", { ascending: false })
+          .limit(30),
+      ]);
+      if (listings.error || orders.error)
+        return { ok: false as const, error: "Integrazioni non disponibili. Riprova più tardi." };
+      return {
+        ok: true as const,
+        ownerId: context.userId,
+        ...integrationStatus(context.userId),
+        listings: listings.data ?? [],
+        orders: orders.data ?? [],
+      };
+    } catch (e) {
+      return fail(e, "Integrazioni non disponibili. Riprova più tardi.");
+    }
+  });
+
+export const verifyIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ channel: z.enum(["shopify", "ebay"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { verifyChannel } = await import("./pipeline.server");
+    return verifyChannel(context.userId, data.channel);
+  });
+
+export const syncChannelOrders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { syncOrders } = await import("./pipeline.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      return { ok: true as const, results: await syncOrders(supabaseAdmin, context.userId) };
+    } catch (e) {
+      return fail(e, "Sincronizzazione non riuscita. Riprova.");
+    }
+  });
+
+export const proposeListingPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ listingId: z.string().uuid(), price: z.number().positive().max(100_000) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    try {
+      const { proposePriceChange } = await import("./pipeline.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await proposePriceChange(supabaseAdmin, context.userId, data.listingId, data.price);
+      return { ok: true as const };
+    } catch (e) {
+      return fail(e, "Proposta non creata. Riprova.");
+    }
+  });
+
+/** The owner asks the Manager to plan the next autonomous research now. It is queued, not executed. */
+export const planAutonomousResearch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { queueAutonomousResearch } = await import("./pipeline.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      return { ok: true as const, ...(await queueAutonomousResearch(supabaseAdmin, context.userId, true)) };
+    } catch (e) {
+      return fail(e, "Ricerca non pianificata. Riprova.");
+    }
+  });
+
+export const saveOpportunityInputs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ opportunityId: z.string().uuid(), manual: manualSchema }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    try {
+      const { saveManualInputs } = await import("./pipeline.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      return {
+        ok: true as const,
+        ...(await saveManualInputs(supabaseAdmin, context.userId, data.opportunityId, data.manual)),
+      };
+    } catch (e) {
+      return fail(e, "Dati non salvati. Riprova.");
     }
   });

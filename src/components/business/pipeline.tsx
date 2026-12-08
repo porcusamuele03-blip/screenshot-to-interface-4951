@@ -8,6 +8,7 @@ import {
   addAgentTask,
   decideOperationApproval,
   getPipeline,
+  planAutonomousResearch,
   runNextAgentTask,
 } from "@/features/commerce/pipeline.functions";
 import {
@@ -21,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Panel, Empty } from "./shared";
+import { Integrations } from "./integrations";
 
 type Data = Extract<Awaited<ReturnType<typeof getPipeline>>, { ok: true }>;
 
@@ -73,6 +75,7 @@ export function CommercePipeline() {
   const runNext = useServerFn(runNextAgentTask);
   const decide = useServerFn(decideOperationApproval);
   const add = useServerFn(addAgentTask);
+  const plan = useServerFn(planAutonomousResearch);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState("");
@@ -160,7 +163,17 @@ export function CommercePipeline() {
                 [
                   "Liquidità registrata",
                   p.liquidityRecorded ? euro(p.liquidity) : "non registrata",
-                  "dal Centro finanziario",
+                  "conferimenti e ricavi, meno costi e prelievi",
+                ],
+                [
+                  "Capitale conferito",
+                  euro(p.capital - p.withdrawals),
+                  `conferimenti ${euro(p.capital)}, prelievi ${euro(p.withdrawals)}: non sono ricavi`,
+                ],
+                [
+                  "Profitto effettivo",
+                  euro(p.profit),
+                  `ricavi ${euro(p.revenue)} meno costi ${euro(p.costs)}`,
                 ],
                 [
                   "Somme impegnate",
@@ -215,6 +228,52 @@ export function CommercePipeline() {
               </span>
             </span>
           </label>
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
+            <label htmlFor="research-every">
+              <strong>Ricerca autonoma del Manager</strong>
+            </label>
+            <select
+              id="research-every"
+              className="h-8 rounded-md border border-border bg-background px-2"
+              value={state.settings.researchEveryDays}
+              disabled={busy}
+              onChange={(e) =>
+                void change((s) => {
+                  s.settings.researchEveryDays = Number(e.target.value);
+                  return logChange(s, `Frequenza della ricerca autonoma: ${e.target.value} giorni`, "settings");
+                })
+              }
+            >
+              <option value={0}>Mai</option>
+              <option value={1}>Ogni giorno</option>
+              <option value={3}>Ogni 3 giorni</option>
+              <option value={7}>Ogni 7 giorni</option>
+              <option value={14}>Ogni 14 giorni</option>
+              <option value={30}>Ogni 30 giorni</option>
+            </select>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!!working || stopped}
+              onClick={() =>
+                act(
+                  "plan",
+                  async () => {
+                    const r = await plan();
+                    return r.ok && !r.queued ? { ok: false as const, error: r.reason } : r;
+                  },
+                  "Ricerca autonoma aggiunta alla coda.",
+                )
+              }
+            >
+              Pianifica ricerca ora
+            </Button>
+            <span className="basis-full text-muted-foreground">
+              Con l'autonomia attiva il Manager pianifica da solo nuove ricerche, fornitori alternativi e
+              rivalutazioni dei dati scaduti, una alla volta e mai più spesso della frequenza scelta, entro i
+              limiti AI ed Exa esistenti. Non seleziona prodotti: la scelta commerciale resta tua.
+            </span>
+          </div>
 
           {!data ? (
             <p className="text-muted-foreground">
@@ -472,6 +531,7 @@ export function CommercePipeline() {
           )}
         </div>
       </Panel>
+      <Integrations onChange={refresh} />
     </>
   );
 }

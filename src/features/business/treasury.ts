@@ -2,12 +2,18 @@ import type { Economics } from "./economics";
 
 /**
  * Budget position: the declared budget is a ceiling set by the owner, never money.
- * Only ledger records count as liquidity; approved, unused operations are committed sums.
+ * Only ledger records count as liquidity (contributions and revenue in, costs and withdrawals out); approved, unused operations are committed sums.
  */
+export type LedgerType = "revenue" | "expense" | "capital" | "withdrawal";
 export type BudgetPosition = {
-  declaredBudget: number; // commercial budget, advertising excluded
+  declaredBudget: number; // commercial budget ceiling, advertising excluded
   liquidityRecorded: boolean;
-  liquidity: number; // ledger revenue minus ledger expenses
+  capital: number; // owner contributions: money put in, never revenue or profit
+  withdrawals: number; // money the owner took out
+  revenue: number; // commercial revenue only
+  costs: number;
+  profit: number; // revenue minus costs; contributions and withdrawals never count
+  liquidity: number; // capital - withdrawals + revenue - costs
   committed: number; // approved, not yet used purchases and refunds
   committedAds: number; // approved, not yet used campaigns (outside the commercial budget)
   available: number; // min(declared budget, liquidity) minus committed, never negative
@@ -17,13 +23,20 @@ export type BudgetPosition = {
 
 export function budgetPosition(i: {
   declaredBudget: number;
-  ledger: { type: "revenue" | "expense"; amount: number }[];
+  ledger: { type: LedgerType; amount: number }[];
   approvals: { kind: string; status: string; amount: number | null }[];
   aiCallsMonth: number;
   exaEurMonth: number;
 }): BudgetPosition {
-  const sum = (t: string) => i.ledger.filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0);
-  const liquidity = round(sum("revenue") - sum("expense"));
+  const sum = (t: LedgerType) =>
+    round(i.ledger.filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0));
+  const [capital, withdrawals, revenue, costs] = [
+    sum("capital"),
+    sum("withdrawal"),
+    sum("revenue"),
+    sum("expense"),
+  ];
+  const liquidity = round(capital - withdrawals + revenue - costs);
   const open = i.approvals.filter((a) => a.status === "approvata");
   const total = (kinds: string[]) =>
     round(open.filter((a) => kinds.includes(a.kind)).reduce((s, a) => s + (a.amount ?? 0), 0));
@@ -31,6 +44,11 @@ export function budgetPosition(i: {
   return {
     declaredBudget: i.declaredBudget,
     liquidityRecorded: i.ledger.length > 0,
+    capital,
+    withdrawals,
+    revenue,
+    costs,
+    profit: round(revenue - costs),
     liquidity,
     committed,
     committedAds: total(["campagna"]),

@@ -7,7 +7,21 @@ export type ListingDraft = {
   bullets: string[];
   category: string;
   priceGross: number | null; // null = non calcolabile, never a guessed price
+  imageUrls?: string[];
 };
+
+export type ChannelOrder = {
+  externalId: string;
+  reference: string;
+  status: string;
+  total: number | null;
+  currency: string;
+  placedAt: string | null;
+  items: { title: string; quantity: number; sku: string }[];
+};
+
+/** The marketplace may or may not have executed the call (timeout, network, 5xx): reconcile, never repeat blindly. */
+export class AmbiguousOutcome extends Error {}
 
 /**
  * Common contract of every marketplace adapter. Preparation is always local;
@@ -19,10 +33,13 @@ export interface ChannelAdapter {
   name: string;
   titleMax: number;
   prepare(d: ListingDraft): ListingDraft;
-  publish?(d: ListingDraft): Promise<{ externalId: string }>;
-  updatePrice?(externalId: string, priceGross: number): Promise<void>;
-  fetchOrders?(since: string): Promise<unknown[]>;
-  sync?(): Promise<void>;
+  /** Local check before the approval is spent; returns the reason when the listing cannot be sent. */
+  precheck?(d: ListingDraft): string | null;
+  verify?(): Promise<{ ok: boolean; detail: string }>;
+  /** Idempotent by key: finds what a previous attempt created before creating anything. Draft first, then public. */
+  publish?(d: ListingDraft, key: string): Promise<{ externalId: string; url?: string }>;
+  updatePrice?(l: { externalId: string; key: string }, priceGross: number): Promise<void>;
+  fetchOrders?(since: string): Promise<ChannelOrder[]>;
 }
 
 // eBay's 80-character title limit is the only official one recorded; the others use an internal cap.
@@ -56,13 +73,22 @@ export function capabilities(a: ChannelAdapter) {
     pubblicazione: !!a.publish,
     prezzi: !!a.updatePrice,
     ordini: !!a.fetchOrders,
-    sincronizzazione: !!a.sync,
+    sincronizzazione: !!a.fetchOrders,
   };
 }
 export const connectionLabel = (a: ChannelAdapter) => (a.publish ? "collegato" : "non collegato");
 
-const csv = (cells: (string | number)[]) =>
-  cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",");
+/** Spreadsheet formula injection: a cell starting with = + - @ tab or CR is neutralised with a leading apostrophe. */
+export const csvCell = (c: string | number) => {
+  const v = String(c).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+  return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+};
+const csv = (cells: (string | number)[]) => cells.map(csvCell).join(",");
+export const escapeHtml = (t: string) =>
+  t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Listing body as HTML: every text is escaped, so no tag or script from a web source survives. */
+export const listingHtml = (d: ListingDraft) =>
+  `<p>${escapeHtml(d.description)}</p>${d.bullets.length ? `<ul>${d.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>` : ""}`;
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -90,7 +116,7 @@ export function exportListing(d: ListingDraft, format: "csv" | "testo") {
         ...d.bullets.map((b) => `• ${b}`),
       ].join("\n"),
     };
-  const body = `<p>${d.description}</p>${d.bullets.length ? `<ul>${d.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>` : ""}`;
+  const body = listingHtml(d);
   const rows =
     d.channel === "shopify"
       ? [

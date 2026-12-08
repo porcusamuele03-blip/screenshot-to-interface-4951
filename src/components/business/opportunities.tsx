@@ -12,6 +12,7 @@ import { pricesFresh } from "@/features/business/sourcing";
 import { CHANNELS } from "@/features/channels/catalog";
 import { Button } from "@/components/ui/button";
 import { Panel, Empty } from "./shared";
+import { ManualData } from "./manual-data";
 
 type Rows = Extract<Awaited<ReturnType<typeof getOpportunities>>, { ok: true }>["rows"];
 type Facts = {
@@ -202,6 +203,9 @@ export function RealOpportunities() {
                     {o.risks.length > 0 && `Rischi: ${o.risks.join("; ")}. `}
                     {o.alternatives.length > 0 && `Alternative: ${o.alternatives.join("; ")}.`}
                   </p>
+                )}
+                {o.status !== "scartata" && (
+                  <ManualData id={o.id} saved={(o.facts as { manual?: Parameters<typeof ManualData>[0]["saved"] }).manual} onSaved={refresh} />
                 )}
                 {o.status === "proposta" && (
                   <div className="mt-3 flex flex-wrap gap-2">

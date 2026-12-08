@@ -3,18 +3,20 @@ import type { Database } from "@/integrations/supabase/types";
 import type { SharedMarket, SharedOpportunity } from "@/features/agents/orchestrate.server";
 
 /** Results agents share through the workspace (owner-scoped by RLS). Read failures share nothing. */
-export async function loadSharedResults(db: SupabaseClient<Database>): Promise<{ market: SharedMarket[]; opportunities: SharedOpportunity[] }> {
+export async function loadSharedResults(db: SupabaseClient<Database>, ownerId?: string): Promise<{ market: SharedMarket[]; opportunities: SharedOpportunity[] }> {
   const [m, o] = await Promise.all([
     db
       .from("market_research")
       .select("id,question,report,completed_at")
       .eq("status", "completed")
       .eq("agent", "market")
+      .match(ownerId ? { owner_id: ownerId } : {})
       .order("created_at", { ascending: false })
       .limit(10),
     db
       .from("product_opportunities")
       .select("name,classification,potential_score,reliability_score,prices_checked_at")
+      .match(ownerId ? { owner_id: ownerId } : {})
       .order("created_at", { ascending: false })
       .limit(10),
   ]);

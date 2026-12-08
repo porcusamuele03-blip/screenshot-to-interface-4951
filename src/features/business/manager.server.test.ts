@@ -40,12 +40,9 @@ describe("AI Manager research requests", () => {
     const result = await requestManagerPlan({
       state,
       message: "Valuta il mercato delle lampade da scrivania",
-      streamFactory: async (request) => {
+      model: async (request) => {
         receivedInput = request.input;
-        return (async function* () {
-          yield { type: "response.output_text.delta", delta: payload.slice(0, 40) };
-          yield { type: "response.output_text.done", text: payload };
-        })();
+        return { text: payload, tokens: 0 };
       },
     });
 
@@ -64,7 +61,7 @@ describe("AI Manager research requests", () => {
       await requestManagerPlan({
         state: readyState(),
         message: "Analizza il mercato",
-        streamFactory: async () => {
+        model: async () => {
           throw new Error("provider-private-detail");
         },
       });
@@ -88,9 +85,9 @@ describe("AI Manager research requests", () => {
       requestManagerPlan({
         state,
         message: "Analizza il mercato",
-        streamFactory: async () => {
+        model: async () => {
           called = true;
-          return (async function* () {})();
+          return { text: "", tokens: 0 };
         },
       }),
     ).rejects.toThrow("Arresto di emergenza attivo");
@@ -108,9 +105,9 @@ describe("AI Manager research requests", () => {
       requestManagerPlan({
         state,
         message: "Analizza il mercato",
-        streamFactory: async () => {
+        model: async () => {
           called = true;
-          return (async function* () {})();
+          return { text: "", tokens: 0 };
         },
       }),
     ).rejects.toThrow("Ricerca di mercato è sospesa");
@@ -122,10 +119,7 @@ describe("AI Manager research requests", () => {
       requestManagerPlan({
         state: readyState(),
         message: "Analizza il mercato",
-        streamFactory: async () =>
-          (async function* () {
-            yield { type: "response.output_text.done", text: '{"summary":"manca il piano"}' };
-          })(),
+        model: async () => ({ text: '{"summary":"manca il piano"}', tokens: 0 }),
       }),
     ).rejects.toThrow("formato non valido");
   });

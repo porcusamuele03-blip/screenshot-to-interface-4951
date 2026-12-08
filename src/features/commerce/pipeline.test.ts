@@ -6,6 +6,7 @@ import type { Economics } from "@/features/business/economics";
 import { budgetPosition, sustainability } from "@/features/business/treasury";
 import {
   ADAPTERS,
+  AmbiguousOutcome,
   capabilities,
   exportListing,
   type ChannelAdapter,
@@ -21,6 +22,7 @@ import {
 } from "./pipeline";
 import {
   runNextTask,
+  type AutonomousResearch,
   type PipelineStore,
   type SavedApproval,
   type TaskContext,
@@ -44,7 +46,7 @@ const eco = (over: Partial<Economics> = {}): Economics => ({
   ...over,
 });
 const position = (
-  ledger: { type: "revenue" | "expense"; amount: number }[] = [],
+  ledger: { type: "revenue" | "expense" | "capital" | "withdrawal"; amount: number }[] = [],
   approvals: { kind: string; status: string; amount: number | null }[] = [],
 ) => budgetPosition({ declaredBudget: 100, ledger, approvals, aiCallsMonth: 7, exaEurMonth: 0.02 });
 const channels: ChannelRow[] = [
@@ -106,6 +108,7 @@ function world(
     economics?: Economics;
     stopAfter?: number;
     quota?: string;
+    pricesCheckedAt?: string;
     state?: ReturnType<typeof emptyState>;
   } = {},
 ) {
@@ -151,6 +154,7 @@ function world(
   }));
   const approvals: (SavedApproval & { task: string })[] = [];
   const log: string[] = [];
+  const listings = new Map<string, { status: string; externalId: string | null; key: string }>();
   let workflow = "attivo";
   const state = opts.state ?? emptyState();
   const store: PipelineStore = {
@@ -178,7 +182,7 @@ function world(
               category: "Casa",
               facts: { salePrice: { value: 29.9 } },
               economics: opts.economics ?? eco(),
-              pricesCheckedAt: new Date().toISOString(),
+              pricesCheckedAt: opts.pricesCheckedAt ?? new Date().toISOString(),
             }
           : null,
         channels,
@@ -224,14 +228,42 @@ function world(
       if (a) a.status = "utilizzata";
       return !!a;
     },
+    async listing(id) {
+      return listings.get(id) ?? null;
+    },
+    async openListing(_task, a, _d, key) {
+      if (listings.has(a.id)) throw new Error("duplicate listing");
+      listings.set(a.id, { status: "in corso", externalId: null, key });
+    },
+    async saveListing(id, p) {
+      const l = listings.get(id)!;
+      l.status = p.status;
+      if (p.externalId) l.externalId = p.externalId;
+    },
     async log(kind, _ref, detail) {
       log.push(`${kind}:${detail}`);
     },
   };
-  const run = (adapters?: Record<string, ChannelAdapter>) =>
-    runNextTask({ store, runner: new AgentRunner(deps), ...(adapters ? { adapters } : {}) });
+  const run = (adapters?: Record<string, ChannelAdapter>, research?: AutonomousResearch) =>
+    runNextTask({
+      store,
+      runner: new AgentRunner(deps),
+      ...(adapters ? { adapters } : {}),
+      ...(research ? { research } : {}),
+    });
   const step = (s: string) => tasks.find((t) => t.step === s)!;
-  return { run, tasks, approvals, calls, log, step, workflow: () => workflow };
+  return {
+    run,
+    tasks,
+    approvals,
+    calls,
+    log,
+    step,
+    listings,
+    state,
+    workflow: () => workflow,
+    stopNow: () => void (opts.stopAfter = reads),
+  };
 }
 
 describe("agents", () => {
@@ -545,5 +577,121 @@ describe("commercial process", () => {
       cancelRest: true,
       workflow: "interrotto",
     });
+  });
+});
+
+describe("Macrofase 6-7: authorised publication on connected channels", () => {
+  const withPublish = (channel: string, publish: NonNullable<ChannelAdapter["publish"]>) => ({
+    ...ADAPTERS,
+    [channel]: { ...ADAPTERS[channel]!, publish },
+  });
+  const ready = async (channel: string, opts: Parameters<typeof world>[0] = {}) => {
+    const w = world(opts);
+    for (let i = 0; i < 4; i++) await w.run();
+    for (const a of w.approvals.filter((x) => x.kind === "pubblicazione"))
+      a.status = (a.payload as { channel: string }).channel === channel ? "approvata" : "rifiutata";
+    w.step("pubblicazione").status = "in coda";
+    return { w, approval: w.approvals.find((a) => a.status === "approvata")! };
+  };
+
+  it("re-checks prices right before publishing: stale prices block and the approval is not spent", async () => {
+    const { w, approval } = await ready("ebay", {
+      pricesCheckedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    });
+    let sent = 0;
+    const r = await w.run(withPublish("ebay", async () => (sent++, { externalId: "x" })));
+    expect(r).toMatchObject({ status: "non eseguibile" });
+    expect(sent).toBe(0);
+    expect(approval.status).toBe("approvata");
+    expect(JSON.stringify(w.step("pubblicazione").result)).toContain("48 ore");
+  });
+
+  it("a channel still to verify is published only after the owner confirmed its rules", async () => {
+    const { w, approval } = await ready("own_store");
+    let sent = 0;
+    const adapters = withPublish("own_store", async () => (sent++, { externalId: "p1" }));
+    expect(await w.run(adapters)).toMatchObject({ status: "non eseguibile" });
+    expect(sent).toBe(0);
+    expect(approval.status).toBe("approvata");
+    w.state.settings.confirmedChannels.push("own_store");
+    w.step("pubblicazione").status = "in coda";
+    expect(await w.run(adapters)).toMatchObject({ status: "completata" });
+    expect(sent).toBe(1);
+    expect(approval.status).toBe("utilizzata");
+  });
+
+  it("an ambiguous marketplace answer is reconciled with the same key, never duplicated or refunded", async () => {
+    const { w, approval } = await ready("ebay");
+    const keys: string[] = [];
+    const adapters = withPublish("ebay", async (_d, key) => {
+      keys.push(key);
+      if (keys.length === 1) throw new AmbiguousOutcome("eBay non ha risposto: TimeoutError");
+      return { externalId: "L1" };
+    });
+    const first = await w.run(adapters);
+    expect(first).toMatchObject({ status: "in coda" });
+    expect(w.step("pubblicazione").attempts).toBe(1); // an external call was sent: the attempt counts
+    expect(approval.status).toBe("utilizzata");
+    expect(w.listings.get(approval.id)).toMatchObject({ status: "da riconciliare" });
+    expect(await w.run(adapters)).toMatchObject({ status: "completata" });
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    expect(w.listings.size).toBe(1);
+    expect(w.listings.get(approval.id)).toMatchObject({ status: "pubblicata", externalId: "L1" });
+    // A further run finds the recorded listing and sends nothing.
+    w.step("pubblicazione").status = "in coda";
+    w.step("pubblicazione").attempts = 0;
+    await w.run(adapters);
+    expect(keys).toHaveLength(2);
+  });
+
+  it("the emergency stop prevents the external call even with a valid approval", async () => {
+    const { w, approval } = await ready("ebay");
+    let sent = 0;
+    w.stopNow();
+    const r = await w.run(withPublish("ebay", async () => (sent++, { externalId: "x" })));
+    expect(r.status).toBe("in coda");
+    expect(sent).toBe(0);
+    expect(approval.status).toBe("approvata");
+    expect(w.listings.size).toBe(0);
+  });
+});
+
+describe("Macrofase 6-7: autonomous research task", () => {
+  const add = (w: ReturnType<typeof world>) =>
+    w.tasks.push({
+      id: "auto1",
+      workflow_id: null,
+      step: "ricerca_autonoma",
+      agent: "product",
+      title: "Ricerca autonoma",
+      input: { tipo: "nuova_ricerca", messaggio: "Ricerca autonoma — nuove opportunità." } as never,
+      attempts: 0,
+      max_attempts: 2,
+      status: "in coda",
+      depends_on: [],
+      priority: -1,
+      result: null,
+    });
+
+  it("runs from the queue without any selected product and saves the Manager's result", async () => {
+    const w = world();
+    add(w);
+    const asked: string[] = [];
+    const r = await w.run(undefined, async (m) => (asked.push(m), { esito: "rapporto", raccomandazioni: [] }));
+    expect(r).toMatchObject({ status: "completata", title: "Ricerca autonoma" });
+    expect(asked).toEqual(["Ricerca autonoma — nuove opportunità."]);
+    expect(w.tasks.find((t) => t.id === "auto1")!.result).toMatchObject({ esito: "rapporto" });
+    expect(w.approvals).toHaveLength(0); // research never creates commercial approvals
+  });
+
+  it("respects the emergency stop before starting", async () => {
+    const w = world({ stopAfter: 0 });
+    add(w);
+    let ran = false;
+    const r = await w.run(undefined, async () => ((ran = true), {}));
+    expect(ran).toBe(false);
+    expect(r.status).toBe("in coda");
+    expect(w.tasks.find((t) => t.id === "auto1")!.attempts).toBe(0);
   });
 });

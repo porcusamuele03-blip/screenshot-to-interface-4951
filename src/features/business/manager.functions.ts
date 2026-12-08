@@ -31,13 +31,14 @@ export const askManager = createServerFn({ method: "POST" })
 
     const { requestManagerPlan, ManagerRequestError } = await import("./manager.server");
     try {
-      const { databaseStore, defaultModelCall } = await import("./research.server");
+      const { databaseStore } = await import("./research.server");
+      const { createRawModel } = await import("@/features/agents/provider.server");
       const { databaseSourcingStore } = await import("./sourcing.server");
       const { AgentRunner, databaseRunnerDeps } = await import("@/features/agents/runner.server");
       const { handleOwnerMessage } = await import("@/features/agents/orchestrate.server");
       const { loadSharedResults } = await import("./shared.server");
       const parentId = crypto.randomUUID();
-      const runner = new AgentRunner(await databaseRunnerDeps(context.userId, defaultModelCall));
+      const runner = new AgentRunner(await databaseRunnerDeps(context.userId, await createRawModel()));
       const opts = { parentId, usageByRunner: true };
       const marketStore = await databaseStore(context.userId, row.id, data.message, { ...opts, agent: "market" });
       const productStore = await databaseSourcingStore(

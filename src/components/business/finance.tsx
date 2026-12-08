@@ -15,6 +15,14 @@ import { metrics, euro, compactEuro, newId, logChange } from "@/features/busines
 import { Button } from "@/components/ui/button";
 import { Panel, PageHeading, Modal, Empty, PeriodSelect, exportCsv } from "./shared";
 import { FinancialChart } from "./dashboard";
+// A contribution is the owner's own money entering the business: never revenue, never profit.
+const LEDGER = {
+  revenue: { label: "Ricavo", sign: "+" },
+  expense: { label: "Spesa", sign: "−" },
+  capital: { label: "Conferimento", sign: "+" },
+  withdrawal: { label: "Prelievo", sign: "−" },
+} as const;
+
 export function Finance() {
   const { state, change, busy, demo } = useBusiness();
   const [add, setAdd] = useState(false);
@@ -35,7 +43,7 @@ export function Finance() {
       await change((s) => {
         s.ledger.push({
           id: newId(),
-          type: f.get("type") === "revenue" ? "revenue" : "expense",
+          type: (["revenue", "expense", "capital", "withdrawal"] as const).find((t) => t === f.get("type")) ?? "expense",
           amount,
           date: String(f.get("date")),
           category: String(f.get("category")),
@@ -71,7 +79,7 @@ export function Finance() {
                   ["Data", "Tipo", "Categoria", "Descrizione", "Importo"],
                   ...rows.map((r) => [
                     r.date,
-                    r.type === "revenue" ? "Ricavo" : "Spesa",
+                    LEDGER[r.type].label,
                     r.category,
                     r.description,
                     r.amount,
@@ -170,6 +178,8 @@ export function Finance() {
             <option value="all">Tutti i movimenti</option>
             <option value="revenue">Ricavi</option>
             <option value="expense">Spese</option>
+            <option value="capital">Conferimenti</option>
+            <option value="withdrawal">Prelievi</option>
           </select>
         }
       >
@@ -193,13 +203,13 @@ export function Finance() {
                     <td className="text-muted-foreground">{r.category}</td>
                     <td>
                       <span
-                        className={`status ${r.type === "revenue" ? "status-running" : "status-waiting"}`}
+                        className={`status ${LEDGER[r.type].sign === "+" ? "status-running" : "status-waiting"}`}
                       >
-                        {r.type === "revenue" ? "Ricavo" : "Spesa"}
+                        {LEDGER[r.type].label}
                       </span>
                     </td>
-                    <td className={r.type === "revenue" ? "text-success" : "text-foreground"}>
-                      {r.type === "revenue" ? "+" : "−"} {euro(r.amount)}
+                    <td className={LEDGER[r.type].sign === "+" ? "text-success" : "text-foreground"}>
+                      {LEDGER[r.type].sign} {euro(r.amount)}
                     </td>
                   </tr>
                 ))}
@@ -223,6 +233,8 @@ export function Finance() {
               <select name="type">
                 <option value="revenue">Ricavo</option>
                 <option value="expense">Spesa</option>
+                <option value="capital">Conferimento di capitale</option>
+                <option value="withdrawal">Prelievo</option>
               </select>
             </div>
             <div className="form-field">
