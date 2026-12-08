@@ -6,7 +6,12 @@ import { requestManagerPlan } from "@/features/business/manager.server";
 import { exaSearch } from "@/features/business/research.server";
 import { emptyState } from "@/features/business/model";
 import { createRawModel } from "@/features/agents/provider.server";
-import { ADAPTERS, AmbiguousOutcome, exportListing, type ListingDraft } from "@/features/channels/adapters";
+import {
+  ADAPTERS,
+  AmbiguousOutcome,
+  exportListing,
+  type ListingDraft,
+} from "@/features/channels/adapters";
 import { connectedAdapters, integrationStatus } from "@/features/channels/connect.server";
 import { shopifyAdapter } from "@/features/channels/shopify.server";
 import { ebayAdapter } from "@/features/channels/ebay.server";
@@ -38,7 +43,14 @@ describe("capital and liquidity", () => {
       { type: "revenue", amount: 50 },
       { type: "expense", amount: 30 },
     ]);
-    expect(p).toMatchObject({ capital: 100, withdrawals: 20, revenue: 50, costs: 30, profit: 20, liquidity: 100 });
+    expect(p).toMatchObject({
+      capital: 100,
+      withdrawals: 20,
+      revenue: 50,
+      costs: 30,
+      profit: 20,
+      liquidity: 100,
+    });
   });
 
   it("committed sums reduce what is really available, capped by the declared budget", () => {
@@ -55,14 +67,32 @@ describe("capital and liquidity", () => {
 
 describe("manual economic data", () => {
   const base = {
-    verified: { salePriceGross: known(29.9, "stima"), purchaseUnit: known(8), shippingToCustomer: missing(), moq: missing() },
-    settings: { model: "dropshipping" as const, budget: 100, vatRate: 22, purchaseVatDeductible: true, returnRate: 5, fixedMonthly: null },
+    verified: {
+      salePriceGross: known(29.9, "stima"),
+      purchaseUnit: known(8),
+      shippingToCustomer: missing(),
+      moq: missing(),
+    },
+    settings: {
+      model: "dropshipping" as const,
+      budget: 100,
+      vatRate: 22,
+      purchaseVatDeductible: true,
+      returnRate: 5,
+      fixedMonthly: null,
+    },
     supplierType: "grossista" as const,
     supplierVerified: true,
     complianceIssue: false,
     reliability: 75,
   };
-  const none = { salePriceGross: null, purchaseUnit: null, shippingToCustomer: null, moq: null, fees: {} };
+  const none = {
+    salePriceGross: null,
+    purchaseUnit: null,
+    shippingToCustomer: null,
+    moq: null,
+    fees: {},
+  };
 
   it("stays not calculable while shipping is missing, and never guesses it", () => {
     const r = recomputeWithManual({ ...base, manual: none });
@@ -73,12 +103,20 @@ describe("manual economic data", () => {
   it("becomes calculable with the owner's value, labelled manual and not verified", () => {
     const r = recomputeWithManual({ ...base, manual: { ...none, shippingToCustomer: 4.9 } });
     expect(r.economics.calculable).toBe(true);
-    expect(r.origin).toMatchObject({ shippingToCustomer: "manuale", purchaseUnit: "verificato", salePriceGross: "stima" });
+    expect(r.origin).toMatchObject({
+      shippingToCustomer: "manuale",
+      purchaseUnit: "verificato",
+      salePriceGross: "stima",
+    });
     expect(r.economics.contribution).not.toBeNull();
   });
 
   it("a manual fee makes an unverified channel calculable but never overrides verified fees", () => {
-    const manual = { ...none, shippingToCustomer: 4.9, fees: { ebay: { ratePct: 12, fixed: 0.35 }, own_store: { ratePct: 50, fixed: 9 } } };
+    const manual = {
+      ...none,
+      shippingToCustomer: 4.9,
+      fees: { ebay: { ratePct: 12, fixed: 0.35 }, own_store: { ratePct: 50, fixed: 9 } },
+    };
     const without = recomputeWithManual({ ...base, manual: { ...none, shippingToCustomer: 4.9 } });
     const r = recomputeWithManual({ ...base, manual });
     const ch = (x: typeof r, id: string) => x.channels.find((c) => c.channel === id)!.economics;
@@ -107,7 +145,17 @@ describe("autonomous planning", () => {
     ...o,
   });
   const plan = (o: Partial<Parameters<typeof planAutonomy>[0]> = {}) =>
-    planAutonomy({ now, everyDays: 7, lastRunAt: null, objective: "Margine oltre il 40%", model: "dropshipping", budget: 100, opportunities: [], usedKeys: [], ...o });
+    planAutonomy({
+      now,
+      everyDays: 7,
+      lastRunAt: null,
+      objective: "Margine oltre il 40%",
+      model: "dropshipping",
+      budget: 100,
+      opportunities: [],
+      usedKeys: [],
+      ...o,
+    });
 
   it("starts a new research with no product selected", () => {
     expect(plan()).toMatchObject({ tipo: "nuova_ricerca" });
@@ -133,12 +181,18 @@ describe("autonomous planning", () => {
     const first = plan({ opportunities: [gap] })!;
     const second = plan({ opportunities: [gap], usedKeys: [first.dedupeKey], force: true })!;
     expect(second.tipo).toBe("nuova_ricerca");
-    expect(plan({ opportunities: [gap], usedKeys: [first.dedupeKey, second.dedupeKey], force: true })).toBeNull();
+    expect(
+      plan({ opportunities: [gap], usedKeys: [first.dedupeKey, second.dedupeKey], force: true }),
+    ).toBeNull();
   });
 
   it("recommends without ever calling a low-reliability or excluded product a good choice", () => {
     const r = recommendations(
-      [opp({ reliability: 55 }), opp({ id: "b", name: "Tappeto", reliability: 80 }), opp({ id: "c", name: "Sedia", classification: "esclusa", reliability: 90 })],
+      [
+        opp({ reliability: 55 }),
+        opp({ id: "b", name: "Tappeto", reliability: 80 }),
+        opp({ id: "c", name: "Sedia", classification: "esclusa", reliability: 90 }),
+      ],
       now,
     );
     expect(r.find((x) => x.startsWith("Lampada"))).toContain("non è una raccomandazione");
@@ -175,11 +229,25 @@ describe("exports are sanitised", () => {
 });
 
 describe("authorised integrations", () => {
-  const draft: ListingDraft = { channel: "shopify", title: "Lampada", description: "<b>Bella</b>", bullets: ["LED"], category: "Casa", priceGross: 29.9 };
-  const env = { COMMERCE_OWNER_ID: "owner-1", SHOPIFY_STORE_DOMAIN: "test.myshopify.com", SHOPIFY_ADMIN_TOKEN: "t" };
+  const draft: ListingDraft = {
+    channel: "shopify",
+    title: "Lampada",
+    description: "<b>Bella</b>",
+    bullets: ["LED"],
+    category: "Casa",
+    priceGross: 29.9,
+  };
+  const env = {
+    COMMERCE_OWNER_ID: "owner-1",
+    SHOPIFY_STORE_DOMAIN: "test.myshopify.com",
+    SHOPIFY_ADMIN_TOKEN: "t",
+  };
 
   it("credentials serve only the owner they are assigned to; otherwise the channel stays not connected", () => {
-    expect(integrationStatus("owner-2", env).channels[0]).toMatchObject({ configured: true, connected: false });
+    expect(integrationStatus("owner-2", env).channels[0]).toMatchObject({
+      configured: true,
+      connected: false,
+    });
     expect(connectedAdapters("owner-2", env)["shopify"]!.publish).toBeUndefined();
     expect(connectedAdapters("owner-1", env)["shopify"]!.publish).toBeDefined();
     expect(connectedAdapters("owner-1", {})["shopify"]!.publish).toBeUndefined();
@@ -189,10 +257,21 @@ describe("authorised integrations", () => {
   function shop(o: { existing?: boolean; failAt?: string; scopes?: string[] } = {}) {
     const ops: string[] = [];
     const bodies: Record<string, { variables: Record<string, unknown> }> = {};
-    const product = { id: "gid://shopify/Product/1", status: "DRAFT", onlineStoreUrl: null, variants: { nodes: [{ id: "v1" }] } };
+    const product = {
+      id: "gid://shopify/Product/1",
+      status: "DRAFT",
+      onlineStoreUrl: null,
+      variants: { nodes: [{ id: "v1" }] },
+    };
     const f = (async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
-      const op = /productCreate|productVariantsBulkUpdate|productUpdate|publishablePublish|publications|products\(|orders\(|currentAppInstallation/.exec(body.query)![0];
+      const body = JSON.parse(String(init.body)) as {
+        query: string;
+        variables: Record<string, unknown>;
+      };
+      const op =
+        /productCreate|productVariantsBulkUpdate|productUpdate|publishablePublish|publications|products\(|orders\(|currentAppInstallation/.exec(
+          body.query,
+        )![0];
       ops.push(op);
       bodies[op] = body;
       if (o.failAt === op) throw new DOMException("timeout", "TimeoutError");
@@ -203,18 +282,36 @@ describe("authorised integrations", () => {
         productUpdate: { productUpdate: { userErrors: [] } },
         publications: { publications: { nodes: [{ id: "pub1", name: "Online Store" }] } },
         publishablePublish: { publishablePublish: { userErrors: [] } },
-        currentAppInstallation: { shop: { name: "Test" }, currentAppInstallation: { accessScopes: (o.scopes ?? []).map((handle) => ({ handle })) } },
+        currentAppInstallation: {
+          shop: { name: "Test" },
+          currentAppInstallation: { accessScopes: (o.scopes ?? []).map((handle) => ({ handle })) },
+        },
       };
       return new Response(JSON.stringify({ data: data[op] }));
     }) as unknown as typeof fetch;
-    return { ops, bodies, a: shopifyAdapter(ADAPTERS["shopify"]!, { domain: "test.myshopify.com", token: "t" }, f) };
+    return {
+      ops,
+      bodies,
+      a: shopifyAdapter(ADAPTERS["shopify"]!, { domain: "test.myshopify.com", token: "t" }, f),
+    };
   }
 
   it("Shopify: creates a draft, sets the price, then makes it public, with escaped HTML", async () => {
     const s = shop();
     expect(await s.a.publish!(draft, "aie-key")).toEqual({ externalId: "gid://shopify/Product/1" });
-    expect(s.ops).toEqual(["products(", "productCreate", "productVariantsBulkUpdate", "productUpdate", "publications", "publishablePublish"]);
-    const p = s.bodies["productCreate"]!.variables["p"] as { status: string; handle: string; descriptionHtml: string };
+    expect(s.ops).toEqual([
+      "products(",
+      "productCreate",
+      "productVariantsBulkUpdate",
+      "productUpdate",
+      "publications",
+      "publishablePublish",
+    ]);
+    const p = s.bodies["productCreate"]!.variables["p"] as {
+      status: string;
+      handle: string;
+      descriptionHtml: string;
+    };
     expect(p).toMatchObject({ status: "DRAFT", handle: "aie-key" });
     expect(p.descriptionHtml).not.toContain("<b>");
   });
@@ -226,28 +323,49 @@ describe("authorised integrations", () => {
   });
 
   it("Shopify: a timeout is reported as an ambiguous outcome, not as a failure to retry blindly", async () => {
-    await expect(shop({ failAt: "productUpdate" }).a.publish!(draft, "aie-key")).rejects.toBeInstanceOf(AmbiguousOutcome);
+    await expect(
+      shop({ failAt: "productUpdate" }).a.publish!(draft, "aie-key"),
+    ).rejects.toBeInstanceOf(AmbiguousOutcome);
   });
 
   it("Shopify: verification reports missing permissions and refuses a listing without price", async () => {
     expect(await shop({ scopes: ["write_products"] }).a.verify!()).toMatchObject({ ok: false });
-    expect(await shop({ scopes: ["write_products", "read_orders", "write_publications"] }).a.verify!()).toMatchObject({ ok: true });
+    expect(
+      await shop({ scopes: ["write_products", "read_orders", "write_publications"] }).a.verify!(),
+    ).toMatchObject({ ok: true });
     expect(shop().a.precheck!({ ...draft, priceGross: null })).toContain("Prezzo non calcolabile");
   });
 
-  function ebay(o: { offer?: { offerId: string; status: string; listing?: { listingId: string } } } = {}) {
+  function ebay(
+    o: { offer?: { offerId: string; status: string; listing?: { listingId: string } } } = {},
+  ) {
     const ops: string[] = [];
     const f = (async (url: string, init: RequestInit) => {
       const path = new URL(url).pathname;
       ops.push(`${init.method} ${path}`);
-      if (path.endsWith("/oauth2/token")) return new Response(JSON.stringify({ access_token: "tok", expires_in: 7200 }));
+      if (path.endsWith("/oauth2/token"))
+        return new Response(JSON.stringify({ access_token: "tok", expires_in: 7200 }));
       if (init.method === "PUT") return new Response(null, { status: 204 });
       if (init.method === "GET" && path.endsWith("/offer"))
-        return o.offer ? new Response(JSON.stringify({ offers: [o.offer] })) : new Response("{}", { status: 404 });
+        return o.offer
+          ? new Response(JSON.stringify({ offers: [o.offer] }))
+          : new Response("{}", { status: 404 });
       if (path.endsWith("/publish")) return new Response(JSON.stringify({ listingId: "110" }));
       return new Response(JSON.stringify({ offerId: "of1" }), { status: 201 });
     }) as unknown as typeof fetch;
-    const cfg = { clientId: "c", clientSecret: "s", refreshToken: "r", production: false, marketplace: "EBAY_IT", fulfillmentPolicyId: "f", paymentPolicyId: "p", returnPolicyId: "r", locationKey: "l", categoryId: "1", quantity: 1 };
+    const cfg = {
+      clientId: "c",
+      clientSecret: "s",
+      refreshToken: "r",
+      production: false,
+      marketplace: "EBAY_IT",
+      fulfillmentPolicyId: "f",
+      paymentPolicyId: "p",
+      returnPolicyId: "r",
+      locationKey: "l",
+      categoryId: "1",
+      quantity: 1,
+    };
     return { ops, a: ebayAdapter(ADAPTERS["ebay"]!, cfg, f) };
   }
   const withImage = { ...draft, channel: "ebay", imageUrls: ["https://img.example/1.jpg"] };
@@ -270,7 +388,9 @@ describe("authorised integrations", () => {
   });
 
   it("eBay: an already published offer is adopted, not published again", async () => {
-    const e = ebay({ offer: { offerId: "of9", status: "PUBLISHED", listing: { listingId: "777" } } });
+    const e = ebay({
+      offer: { offerId: "of9", status: "PUBLISHED", listing: { listingId: "777" } },
+    });
     expect(await e.a.publish!(withImage, "aie-key")).toEqual({ externalId: "777" });
     expect(e.ops.filter((x) => x.startsWith("POST /sell"))).toEqual([]);
   });
@@ -302,10 +422,15 @@ describe("independence from the platform", () => {
     const urls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       urls.push(url);
-      return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { total_tokens: 5 } }));
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { total_tokens: 5 } }),
+      );
     });
     const model = await createRawModel();
-    expect(await model({ name: "x", instructions: "i", input: "q", schema: {} })).toMatchObject({ text: "{}", tokens: 5 });
+    expect(await model({ name: "x", instructions: "i", input: "q", schema: {} })).toMatchObject({
+      text: "{}",
+      tokens: 5,
+    });
     expect(urls).toEqual(["http://localhost:11434/v1/chat/completions"]);
   });
 
@@ -316,7 +441,12 @@ describe("independence from the platform", () => {
     const seen: { url: string; headers: Record<string, string> }[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       seen.push({ url, headers: init.headers as Record<string, string> });
-      return new Response(JSON.stringify({ results: [{ url: "https://a.example/p", title: "T", highlights: ["x"] }], costDollars: { total: 0.007 } }));
+      return new Response(
+        JSON.stringify({
+          results: [{ url: "https://a.example/p", title: "T", highlights: ["x"] }],
+          costDollars: { total: 0.007 },
+        }),
+      );
     });
     const r = await exaSearch("lampade da scrivania");
     expect(r.hits).toHaveLength(1);

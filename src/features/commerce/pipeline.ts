@@ -19,10 +19,7 @@ export const STEPS = [
   { step: "monitoraggio", agent: "finance", title: "Monitoraggio", ai: false },
 ] as const satisfies readonly { step: string; agent: AgentId; title: string; ai: boolean }[];
 export type Step =
-  | (typeof STEPS)[number]["step"]
-  | "assistenza"
-  | "analisi_finanziaria"
-  | "ricerca_autonoma";
+  (typeof STEPS)[number]["step"] | "assistenza" | "analisi_finanziaria" | "ricerca_autonoma";
 
 export const TASK_STATUS = [
   "in coda",

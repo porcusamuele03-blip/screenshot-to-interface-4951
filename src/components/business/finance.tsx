@@ -43,7 +43,10 @@ export function Finance() {
       await change((s) => {
         s.ledger.push({
           id: newId(),
-          type: (["revenue", "expense", "capital", "withdrawal"] as const).find((t) => t === f.get("type")) ?? "expense",
+          type:
+            (["revenue", "expense", "capital", "withdrawal"] as const).find(
+              (t) => t === f.get("type"),
+            ) ?? "expense",
           amount,
           date: String(f.get("date")),
           category: String(f.get("category")),
@@ -208,7 +211,9 @@ export function Finance() {
                         {LEDGER[r.type].label}
                       </span>
                     </td>
-                    <td className={LEDGER[r.type].sign === "+" ? "text-success" : "text-foreground"}>
+                    <td
+                      className={LEDGER[r.type].sign === "+" ? "text-success" : "text-foreground"}
+                    >
                       {LEDGER[r.type].sign} {euro(r.amount)}
                     </td>
                   </tr>

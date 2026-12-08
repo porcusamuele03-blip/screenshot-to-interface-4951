@@ -95,7 +95,8 @@ export type ListingStatus = "in corso" | "pubblicata" | "da riconciliare" | "non
 /** An external call was sent: the attempt is never refunded, even when no AI call was made. */
 export class ExternalOperationError extends ManagerRequestError {}
 export type AutonomousResearch = (message: string) => Promise<Result>;
-export const listingKey = (approvalId: string) => `aie-${approvalId.replace(/-/g, "").slice(0, 20)}`;
+export const listingKey = (approvalId: string) =>
+  `aie-${approvalId.replace(/-/g, "").slice(0, 20)}`;
 
 /** Re-check right before an external listing: channel rules, fresh prices, real sustainability, price above break-even. */
 export function publicationGate(
@@ -362,7 +363,10 @@ async function execute(
         await runner.checkStop(agent);
         if (!row) await store.openListing(task, a, d, key);
         if (!(await store.consume(a.id, "pubblicazione", hash))) {
-          await store.saveListing(a.id, { status: "non riuscita", error: "Approvazione non valida." });
+          await store.saveListing(a.id, {
+            status: "non riuscita",
+            error: "Approvazione non valida.",
+          });
           await store.log(
             "approvazione rifiutata dal server",
             a.id,
@@ -459,8 +463,7 @@ export async function runNextTask(input: {
     if (!known)
       console.error(`Task ${task.id} failed: ${e instanceof Error ? e.message : String(e)}`);
     // Nothing was sent (stop, suspended agent, quota): the attempt is not consumed. Otherwise attempts stay limited.
-    const refundAttempt =
-      known && runner.callsUsed === 0 && !(e instanceof ExternalOperationError);
+    const refundAttempt = known && runner.callsUsed === 0 && !(e instanceof ExternalOperationError);
     const status: Status =
       refundAttempt || task.attempts < task.max_attempts ? "in coda" : "non riuscita";
     try {
@@ -742,7 +745,10 @@ export async function startWorkflow(db: Db, ownerId: string, opportunityId: stri
     .maybeSingle();
   if (error || !o) throw new ManagerRequestError("Opportunità non trovata.");
   // Only an opportunity the owner selected enters the process: the Manager never promotes one by itself.
-  if (o.status !== "selezionata") throw new ManagerRequestError("Seleziona prima l'opportunità: il processo parte solo da una tua scelta.");
+  if (o.status !== "selezionata")
+    throw new ManagerRequestError(
+      "Seleziona prima l'opportunità: il processo parte solo da una tua scelta.",
+    );
   const wf = await db
     .from("workflows")
     .insert({ owner_id: ownerId, business_id: businessId, opportunity_id: o.id, title: o.name })
@@ -762,39 +768,37 @@ export async function startWorkflow(db: Db, ownerId: string, opportunityId: stri
     () => crypto.randomUUID(),
   );
   const now = new Date().toISOString();
-  const ins = await db
-    .from("agent_tasks")
-    .insert(
-      plan.map((t) => ({
-        ...t,
-        input: t.input as NonNullable<Json>,
-        result: t.result as Json,
-        owner_id: ownerId,
-        business_id: businessId,
-        workflow_id: wf.data.id,
-        max_attempts: PIPELINE_LIMITS.maxAttempts,
-        ...(t.status === "completata" ? { completed_at: now } : {}),
-      })),
-    );
+  const ins = await db.from("agent_tasks").insert(
+    plan.map((t) => ({
+      ...t,
+      input: t.input as NonNullable<Json>,
+      result: t.result as Json,
+      owner_id: ownerId,
+      business_id: businessId,
+      workflow_id: wf.data.id,
+      max_attempts: PIPELINE_LIMITS.maxAttempts,
+      ...(t.status === "completata" ? { completed_at: now } : {}),
+    })),
+  );
   if (ins.error) {
     await db.from("workflows").update({ status: "interrotto" }).eq("id", wf.data.id);
     throw new Error(`DB write failed [workflow tasks]: ${ins.error.message}`);
   }
-  await db
-    .from("operation_log")
-    .insert({
-      owner_id: ownerId,
-      kind: "processo",
-      ref: wf.data.id,
-      detail: `Processo commerciale avviato: ${o.name}`,
-    });
+  await db.from("operation_log").insert({
+    owner_id: ownerId,
+    kind: "processo",
+    ref: wf.data.id,
+    detail: `Processo commerciale avviato: ${o.name}`,
+  });
   return wf.data.id;
 }
 
 async function loadAutoOpportunities(db: Db, ownerId: string): Promise<AutoOpportunity[]> {
   const { data, error } = await db
     .from("product_opportunities")
-    .select("id,name,status,classification,potential_score,reliability_score,prices_checked_at,economics")
+    .select(
+      "id,name,status,classification,potential_score,reliability_score,prices_checked_at,economics",
+    )
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -839,10 +843,15 @@ export async function queueAutonomousResearch(db: Db, ownerId: string, force: bo
     model: state.settings.commerce.model,
     budget: state.settings.commerce.budget,
     opportunities: await loadAutoOpportunities(db, ownerId),
-    usedKeys: rows.filter((r) => r.status !== "annullata" && r.status !== "non riuscita").map((r) => r.dedupe_key),
+    usedKeys: rows
+      .filter((r) => r.status !== "annullata" && r.status !== "non riuscita")
+      .map((r) => r.dedupe_key),
   });
   if (!plan)
-    return { queued: false as const, reason: "Nessuna nuova ricerca necessaria in questo periodo." };
+    return {
+      queued: false as const,
+      reason: "Nessuna nuova ricerca necessaria in questo periodo.",
+    };
   const { error } = await db.from("agent_tasks").insert({
     owner_id: ownerId,
     business_id: businessId,
@@ -916,7 +925,10 @@ export async function runOwnerTick(db: Db, ownerId: string, opts: { autoplan: bo
       runner,
       marketStore: await databaseStore(ownerId, businessId, message, { ...o, agent: "market" }),
       productStore: await databaseSourcingStore(
-        await databaseStore(ownerId, businessId, `[prodotti] ${message}`, { ...o, agent: "product" }),
+        await databaseStore(ownerId, businessId, `[prodotti] ${message}`, {
+          ...o,
+          agent: "product",
+        }),
         ownerId,
         businessId,
       ),
@@ -1025,14 +1037,12 @@ export async function decideOperation(db: Db, ownerId: string, id: string, appro
         .eq("step", "pubblicazione")
         .eq("status", "in attesa di approvazione");
   }
-  await db
-    .from("operation_log")
-    .insert({
-      owner_id: ownerId,
-      kind: "approvazione",
-      ref: id,
-      detail: `${a.title}: ${approved ? "approvata" : "rifiutata"} dal proprietario`,
-    });
+  await db.from("operation_log").insert({
+    owner_id: ownerId,
+    kind: "approvazione",
+    ref: id,
+    detail: `${a.title}: ${approved ? "approvata" : "rifiutata"} dal proprietario`,
+  });
   if (approved && a.kind === "prezzo") await executePriceChange(db, ownerId, id);
 }
 
@@ -1044,13 +1054,20 @@ const logOp = async (db: Db, ownerId: string, kind: string, ref: string | null, 
 };
 
 /** Asks the owner to approve one exact public price for one published listing. Never below break-even. */
-export async function proposePriceChange(db: Db, ownerId: string, listingId: string, price: number) {
+export async function proposePriceChange(
+  db: Db,
+  ownerId: string,
+  listingId: string,
+  price: number,
+) {
   const { businessId, state } = await loadState(db, ownerId);
   if (state.settings.stopped)
     throw new ManagerRequestError("Arresto di emergenza attivo: nessuna proposta creata.");
   const { data: l } = await db
     .from("channel_listings")
-    .select("id,channel,external_id,idempotency_key,status,workflow_id,title,workflows(opportunity_id)")
+    .select(
+      "id,channel,external_id,idempotency_key,status,workflow_id,title,workflows(opportunity_id)",
+    )
     .eq("id", listingId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -1065,7 +1082,9 @@ export async function proposePriceChange(db: Db, ownerId: string, listingId: str
     .maybeSingle();
   const min = (ch?.economics as unknown as Economics | null)?.breakEvenGross ?? null;
   if (min === null)
-    throw new ManagerRequestError("Pareggio non calcolabile: completa i dati economici prima di cambiare prezzo.");
+    throw new ManagerRequestError(
+      "Pareggio non calcolabile: completa i dati economici prima di cambiare prezzo.",
+    );
   if (price <= min)
     throw new ManagerRequestError(
       `Prezzo non proponibile: ${price.toFixed(2)} € non supera il pareggio di ${min.toFixed(2)} €.`,
@@ -1106,7 +1125,9 @@ async function executePriceChange(db: Db, ownerId: string, approvalId: string) {
     .eq("id", approvalId)
     .eq("owner_id", ownerId)
     .maybeSingle();
-  const p = a?.payload as { listingId: string; channel: string; externalId: string; key: string; priceGross: number } | undefined;
+  const p = a?.payload as
+    | { listingId: string; channel: string; externalId: string; key: string; priceGross: number }
+    | undefined;
   if (!a || !p) throw new ManagerRequestError("Approvazione non trovata.");
   const { connectedAdapters } = await import("@/features/channels/connect.server");
   const adapter = connectedAdapters(ownerId)[p.channel];
@@ -1122,14 +1143,28 @@ async function executePriceChange(db: Db, ownerId: string, approvalId: string) {
     p_hash: hash,
   });
   if (hash !== a.payload_hash || spent.error || spent.data !== true) {
-    await logOp(db, ownerId, "approvazione rifiutata dal server", approvalId, "L'approvazione non corrisponde all'operazione o è già stata utilizzata.");
-    throw new ManagerRequestError("Approvazione non valida per questa operazione: nessun prezzo modificato.");
+    await logOp(
+      db,
+      ownerId,
+      "approvazione rifiutata dal server",
+      approvalId,
+      "L'approvazione non corrisponde all'operazione o è già stata utilizzata.",
+    );
+    throw new ManagerRequestError(
+      "Approvazione non valida per questa operazione: nessun prezzo modificato.",
+    );
   }
   try {
     await adapter.updatePrice({ externalId: p.externalId, key: p.key }, p.priceGross);
   } catch (e) {
     const m = e instanceof Error ? e.message : "errore sconosciuto";
-    await logOp(db, ownerId, "esito incerto", approvalId, `${adapter.name}: prezzo non confermato — ${m}`);
+    await logOp(
+      db,
+      ownerId,
+      "esito incerto",
+      approvalId,
+      `${adapter.name}: prezzo non confermato — ${m}`,
+    );
     throw new ManagerRequestError(
       `Aggiornamento del prezzo non confermato da ${adapter.name}: verifica sul canale prima di proporlo di nuovo.`,
     );
@@ -1140,7 +1175,13 @@ async function executePriceChange(db: Db, ownerId: string, approvalId: string) {
     .eq("id", p.listingId)
     .eq("owner_id", ownerId);
   if (up.error) console.error(`DB write failed [listing price]: ${up.error.message}`);
-  await logOp(db, ownerId, "prezzo", approvalId, `${adapter.name}: prezzo aggiornato a ${p.priceGross.toFixed(2)} €`);
+  await logOp(
+    db,
+    ownerId,
+    "prezzo",
+    approvalId,
+    `${adapter.name}: prezzo aggiornato a ${p.priceGross.toFixed(2)} €`,
+  );
 }
 
 /** Reads orders from the connected channels into the owner's records. Read-only on the marketplace side. */
@@ -1178,14 +1219,26 @@ export async function syncOrders(db: Db, ownerId: string) {
       out.push({ channel: a.name, orders: 0, error: e instanceof Error ? e.message : "errore" });
     }
   }
-  await logOp(db, ownerId, "sincronizzazione", null, out.length ? out.map((r) => `${r.channel}: ${r.error || `${r.orders} ordini`}`).join("; ") : "Nessun canale collegato.");
+  await logOp(
+    db,
+    ownerId,
+    "sincronizzazione",
+    null,
+    out.length
+      ? out.map((r) => `${r.channel}: ${r.error || `${r.orders} ordini`}`).join("; ")
+      : "Nessun canale collegato.",
+  );
   return out;
 }
 
 export async function verifyChannel(ownerId: string, channel: string) {
   const { connectedAdapters } = await import("@/features/channels/connect.server");
   const a = connectedAdapters(ownerId)[channel];
-  if (!a?.verify) return { ok: false, detail: "Canale non collegato: credenziali assenti o non assegnate a questo proprietario." };
+  if (!a?.verify)
+    return {
+      ok: false,
+      detail: "Canale non collegato: credenziali assenti o non assegnate a questo proprietario.",
+    };
   try {
     return await a.verify();
   } catch (e) {
@@ -1194,7 +1247,12 @@ export async function verifyChannel(ownerId: string, channel: string) {
 }
 
 /** The owner completes or corrects missing economic data. Values are saved as "manuale" and everything is recomputed by code. */
-export async function saveManualInputs(db: Db, ownerId: string, opportunityId: string, manual: ManualInputs) {
+export async function saveManualInputs(
+  db: Db,
+  ownerId: string,
+  opportunityId: string,
+  manual: ManualInputs,
+) {
   const { state } = await loadState(db, ownerId);
   const { data: o, error } = await db
     .from("product_opportunities")
@@ -1215,7 +1273,8 @@ export async function saveManualInputs(db: Db, ownerId: string, opportunityId: s
   const fact = (f?: F): Input =>
     f?.status === "verificato" && typeof f.value === "number" ? known(f.value) : missing();
   const facts = (o.facts ?? {}) as Result;
-  const sale = (facts["salePriceVerified"] ?? facts["salePrice"]) as { value?: number | null; status?: string } | undefined;
+  const sale = (facts["salePriceVerified"] ?? facts["salePrice"]) as
+    { value?: number | null; status?: string } | undefined;
   const blockers = (o.blockers ?? []) as string[];
   const r = recomputeWithManual({
     manual,
@@ -1230,12 +1289,17 @@ export async function saveManualInputs(db: Db, ownerId: string, opportunityId: s
     },
     settings: state.settings.commerce,
     supplierType: (best?.kind ?? "sconosciuto") as SupplierType,
-    supplierVerified: !blockers.some((b) => b.startsWith("Fornitore non sufficientemente verificato")),
+    supplierVerified: !blockers.some((b) =>
+      b.startsWith("Fornitore non sufficientemente verificato"),
+    ),
     complianceIssue: blockers.some((b) => b.startsWith("Possibile problema di sicurezza")),
     reliability: o.reliability_score,
   });
   const now = new Date().toISOString();
-  const priced = manual.salePriceGross !== null || manual.purchaseUnit !== null || manual.shippingToCustomer !== null;
+  const priced =
+    manual.salePriceGross !== null ||
+    manual.purchaseUnit !== null ||
+    manual.shippingToCustomer !== null;
   const up = await db
     .from("product_opportunities")
     .update({
@@ -1245,7 +1309,11 @@ export async function saveManualInputs(db: Db, ownerId: string, opportunityId: s
         salePrice:
           manual.salePriceGross === null
             ? (sale ?? null)
-            : { value: manual.salePriceGross, status: "manuale", method: "Inserito dal proprietario" },
+            : {
+                value: manual.salePriceGross,
+                status: "manuale",
+                method: "Inserito dal proprietario",
+              },
         manual: { ...manual, origine: r.origin, aggiornatoIl: now },
       } as NonNullable<Json>,
       economics: r.economics as unknown as NonNullable<Json>,
@@ -1271,7 +1339,16 @@ export async function saveManualInputs(db: Db, ownerId: string, opportunityId: s
     { onConflict: "opportunity_id,channel" },
   );
   must(ch.error, `manual channels ${o.id}`);
-  await logOp(db, ownerId, "dati manuali", o.id, `Dati economici aggiornati dal proprietario: ${o.name} — ${r.economics.calculable ? "economia calcolabile" : `mancano ${r.economics.missing.join(", ")}`}`);
-  return { calculable: r.economics.calculable, missing: r.economics.missing, classification: r.classification };
+  await logOp(
+    db,
+    ownerId,
+    "dati manuali",
+    o.id,
+    `Dati economici aggiornati dal proprietario: ${o.name} — ${r.economics.calculable ? "economia calcolabile" : `mancano ${r.economics.missing.join(", ")}`}`,
+  );
+  return {
+    calculable: r.economics.calculable,
+    missing: r.economics.missing,
+    classification: r.classification,
+  };
 }
-

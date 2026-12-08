@@ -121,12 +121,19 @@ export async function requestManagerPlan({
   /** Defaults to the provider chosen in agents/provider.server.ts. */
   model?: RawModel;
   signal?: AbortSignal;
-}): Promise<{ response: ManagerResponse; text: string; tokens: number; inputTokens: number; outputTokens: number }> {
+}): Promise<{
+  response: ManagerResponse;
+  text: string;
+  tokens: number;
+  inputTokens: number;
+  outputTokens: number;
+}> {
   const state = stateSchema.parse(untrustedState);
   assertManagerAvailable(state);
 
   try {
-    const call = model ?? (await (await import("@/features/agents/provider.server")).createRawModel());
+    const call =
+      model ?? (await (await import("@/features/agents/provider.server")).createRawModel());
     const out = await call({
       name: "manager_research_plan",
       instructions: managerInstructions(),

@@ -3,7 +3,8 @@ import type { ChannelFees } from "@/features/business/economics";
 export type BusinessModel = "dropshipping" | "rivendita" | "usato_privato";
 export type ChannelStatus = "ammesso" | "escluso" | "da verificare";
 export type TechnicalStatus = "non disponibile" | "solo valutazione" | "collegata";
-export type SupplierType = "grossista" | "produttore" | "piattaforma dropshipping" | "rivenditore" | "sconosciuto";
+export type SupplierType =
+  "grossista" | "produttore" | "piattaforma dropshipping" | "rivenditore" | "sconosciuto";
 
 /** A sales channel. New marketplaces are added as catalog entries plus, later, an adapter. */
 export type SalesChannel = {

@@ -1,6 +1,16 @@
-import { computeEconomics, type EconomicsInput, type Economics } from "@/features/business/economics";
+import {
+  computeEconomics,
+  type EconomicsInput,
+  type Economics,
+} from "@/features/business/economics";
 import { CHANNELS } from "./catalog";
-import type { BusinessModel, ChannelStatus, SalesChannel, SupplierType, TechnicalStatus } from "./types";
+import type {
+  BusinessModel,
+  ChannelStatus,
+  SalesChannel,
+  SupplierType,
+  TechnicalStatus,
+} from "./types";
 
 export type ChannelAssessment = {
   channel: string;
@@ -20,9 +30,16 @@ export function channelStatus(
   supplierType: SupplierType,
 ): { status: ChannelStatus; reason: string } {
   if (c.excludedSupplierTypes?.includes(supplierType))
-    return { status: "escluso", reason: `Fornitore di tipo "${supplierType}" non ammesso su ${c.name} per questo modello.` };
+    return {
+      status: "escluso",
+      reason: `Fornitore di tipo "${supplierType}" non ammesso su ${c.name} per questo modello.`,
+    };
   const rule = c.rules[model];
-  if (!rule) return { status: "da verificare", reason: "Nessuna regola ufficiale verificata per questo modello commerciale." };
+  if (!rule)
+    return {
+      status: "da verificare",
+      reason: "Nessuna regola ufficiale verificata per questo modello commerciale.",
+    };
   return rule;
 }
 
@@ -49,6 +66,9 @@ export function assessChannels(
 /** Channels to recommend: commercially admitted and with a positive calculable contribution. */
 export function recommendedChannels(list: ChannelAssessment[]) {
   return list
-    .filter((a) => a.status === "ammesso" && a.economics.calculable && (a.economics.contribution ?? 0) > 0)
+    .filter(
+      (a) =>
+        a.status === "ammesso" && a.economics.calculable && (a.economics.contribution ?? 0) > 0,
+    )
     .sort((a, b) => (b.economics.contribution ?? 0) - (a.economics.contribution ?? 0));
 }

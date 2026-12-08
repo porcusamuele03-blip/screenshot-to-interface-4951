@@ -21,7 +21,11 @@ export type AutonomyPlan = {
   dedupeKey: string;
 };
 const DAY = 86_400_000;
-const q = (s: string) => s.replace(/[«»"\n\r]/g, " ").trim().slice(0, 90);
+const q = (s: string) =>
+  s
+    .replace(/[«»"\n\r]/g, " ")
+    .trim()
+    .slice(0, 90);
 
 export function planAutonomy(i: {
   now: Date;
@@ -46,7 +50,11 @@ export function planAutonomy(i: {
   const stale = live
     .filter((o) => o.status === "selezionata" || o.classification !== "esclusa")
     .filter((o) => !o.pricesCheckedAt || !isFresh(o.pricesCheckedAt, "prices", i.now))
-    .sort((a, b) => Number(b.status === "selezionata") - Number(a.status === "selezionata") || b.potential - a.potential)
+    .sort(
+      (a, b) =>
+        Number(b.status === "selezionata") - Number(a.status === "selezionata") ||
+        b.potential - a.potential,
+    )
     .find((o) => free(`auto:riv:${o.id}:${period}`));
   if (stale)
     return {
@@ -86,7 +94,8 @@ export function recommendations(list: AutoOpportunity[], now = new Date()) {
     .slice(0, 3)
     .map((o) => {
       const head = `${o.name}: potenziale ${o.potential}/100, affidabilità dei dati ${o.reliability}/100.`;
-      if (o.classification === "esclusa") return `${head} Esclusa dai criteri bloccanti: non selezionarla.`;
+      if (o.classification === "esclusa")
+        return `${head} Esclusa dai criteri bloccanti: non selezionarla.`;
       if (o.missing.length)
         return `${head} Mancano: ${o.missing.join(", ")}. Completa i dati nella scheda del prodotto o attendi la ricerca di fornitori alternativi.`;
       if (!o.pricesCheckedAt || !isFresh(o.pricesCheckedAt, "prices", now))

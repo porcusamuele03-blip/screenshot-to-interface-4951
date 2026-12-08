@@ -23,7 +23,15 @@ const FIELDS = [
 ] as const;
 
 /** The owner completes missing economic data by hand; values are saved as "manuale" and margins are recomputed by the system. */
-export function ManualData({ id, saved, onSaved }: { id: string; saved: Saved | undefined; onSaved: () => void }) {
+export function ManualData({
+  id,
+  saved,
+  onSaved,
+}: {
+  id: string;
+  saved: Saved | undefined;
+  onSaved: () => void;
+}) {
   const save = useServerFn(saveOpportunityInputs);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -68,11 +76,13 @@ export function ManualData({ id, saved, onSaved }: { id: string; saved: Saved | 
   }
   return (
     <details className="mt-3 rounded-md border border-border p-3">
-      <summary className="cursor-pointer font-semibold">Completa o aggiorna i dati economici</summary>
+      <summary className="cursor-pointer font-semibold">
+        Completa o aggiorna i dati economici
+      </summary>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <p className="text-muted-foreground">
-          Lascia vuoto un campo per usare il dato verificato dalle fonti. I valori che inserisci sono marcati
-          «manuale», non «verificato», e non aumentano l'affidabilità dei dati.
+          Lascia vuoto un campo per usare il dato verificato dalle fonti. I valori che inserisci
+          sono marcati «manuale», non «verificato», e non aumentano l'affidabilità dei dati.
           {saved?.aggiornatoIl && ` Ultimo inserimento: ${saved.aggiornatoIl.slice(0, 10)}.`}
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -98,7 +108,9 @@ export function ManualData({ id, saved, onSaved }: { id: string; saved: Saved | 
               {FEE_CHANNELS.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
-                  {saved?.fees?.[c.id] ? ` (${saved.fees[c.id]!.ratePct}% + ${saved.fees[c.id]!.fixed} €)` : ""}
+                  {saved?.fees?.[c.id]
+                    ? ` (${saved.fees[c.id]!.ratePct}% + ${saved.fees[c.id]!.fixed} €)`
+                    : ""}
                 </option>
               ))}
             </select>

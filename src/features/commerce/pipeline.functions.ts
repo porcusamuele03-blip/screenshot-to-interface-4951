@@ -56,16 +56,14 @@ export const getPipeline = createServerFn({ method: "POST" })
         tasks: tasks.data ?? [],
         log: log.data ?? [],
         position: pos.position,
-        approvals: pos.approvals
-          .slice(0, 40)
-          .map((a) => ({
-            id: a.id,
-            kind: a.kind,
-            status: a.status,
-            amount: a.amount,
-            payload: a.payload,
-            title: title.get(a.id) ?? a.kind,
-          })),
+        approvals: pos.approvals.slice(0, 40).map((a) => ({
+          id: a.id,
+          kind: a.kind,
+          status: a.status,
+          amount: a.amount,
+          payload: a.payload,
+          title: title.get(a.id) ?? a.kind,
+        })),
       };
     } catch (e) {
       return fail(e, "Processo commerciale non disponibile. Riprova più tardi.");
@@ -245,7 +243,10 @@ export const planAutonomousResearch = createServerFn({ method: "POST" })
     try {
       const { queueAutonomousResearch } = await import("./pipeline.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      return { ok: true as const, ...(await queueAutonomousResearch(supabaseAdmin, context.userId, true)) };
+      return {
+        ok: true as const,
+        ...(await queueAutonomousResearch(supabaseAdmin, context.userId, true)),
+      };
     } catch (e) {
       return fail(e, "Ricerca non pianificata. Riprova.");
     }

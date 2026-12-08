@@ -51,7 +51,8 @@ export function Integrations({ onChange }: { onChange: () => void }) {
     if (!(v > 0)) return void toast.error("Inserisci un prezzo positivo.");
     void run(`p${id}`, async () => {
       const r = await propose({ data: { listingId: id, price: v } });
-      if (r.ok) (toast.success("Proposta creata: approvala tra le approvazioni vincolanti."), onChange());
+      if (r.ok)
+        (toast.success("Proposta creata: approvala tra le approvazioni vincolanti."), onChange());
       else toast.error(r.error);
     });
   };
@@ -72,8 +73,9 @@ export function Integrations({ onChange }: { onChange: () => void }) {
               const r = await sync();
               if (!r.ok) return void toast.error(r.error);
               toast.info(
-                r.results.map((x) => `${x.channel}: ${x.error || `${x.orders} ordini letti`}`).join(" · ") ||
-                  "Nessun canale collegato.",
+                r.results
+                  .map((x) => `${x.channel}: ${x.error || `${x.orders} ordini letti`}`)
+                  .join(" · ") || "Nessun canale collegato.",
               );
             })
           }
@@ -91,7 +93,12 @@ export function Integrations({ onChange }: { onChange: () => void }) {
                 <li key={c.channel} className="rounded-md border border-border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>
-                      {c.name}: {c.connected ? "collegato" : c.configured ? "configurato, non assegnato a te" : "non collegato"}
+                      {c.name}:{" "}
+                      {c.connected
+                        ? "collegato"
+                        : c.configured
+                          ? "configurato, non assegnato a te"
+                          : "non collegato"}
                     </strong>
                     <Button
                       size="sm"
@@ -99,7 +106,9 @@ export function Integrations({ onChange }: { onChange: () => void }) {
                       disabled={!!working || !c.connected}
                       onClick={() =>
                         run(`v${c.channel}`, async () => {
-                          const r = await verify({ data: { channel: c.channel as "shopify" | "ebay" } });
+                          const r = await verify({
+                            data: { channel: c.channel as "shopify" | "ebay" },
+                          });
                           (r.ok ? toast.success : toast.error)(r.detail);
                         })
                       }
@@ -135,16 +144,18 @@ export function Integrations({ onChange }: { onChange: () => void }) {
                       }
                     />
                     <span>
-                      Dichiaro di aver verificato personalmente le regole di {c.name} per il mio modello commerciale.
-                      Senza questa conferma un canale «da verificare» non riceve pubblicazioni automatiche.
+                      Dichiaro di aver verificato personalmente le regole di {c.name} per il mio
+                      modello commerciale. Senza questa conferma un canale «da verificare» non
+                      riceve pubblicazioni automatiche.
                     </span>
                   </label>
                 </li>
               ))}
             </ul>
             <p className="text-muted-foreground">
-              Il tuo identificativo proprietario: <code className="break-all">{data.ownerId}</code>. Subito, Vinted,
-              Amazon e negozio proprietario restano «non collegato» con esportazione manuale.
+              Il tuo identificativo proprietario: <code className="break-all">{data.ownerId}</code>.
+              Subito, Vinted, Amazon e negozio proprietario restano «non collegato» con esportazione
+              manuale.
             </p>
             {data.listings.length > 0 && (
               <div>
@@ -155,11 +166,16 @@ export function Integrations({ onChange }: { onChange: () => void }) {
                       <div className="min-w-0 break-words">
                         <strong>{l.title}</strong> · {l.channel} · {l.status}
                         {l.price !== null && ` · ${euro(Number(l.price))}`}
-                        {l.external_id && <span className="text-muted-foreground"> · id {l.external_id}</span>}
+                        {l.external_id && (
+                          <span className="text-muted-foreground"> · id {l.external_id}</span>
+                        )}
                       </div>
                       {l.error && <p className="text-destructive">{l.error}</p>}
                       {l.status === "pubblicata" && (
-                        <form onSubmit={price(l.id)} className="mt-2 flex flex-wrap items-center gap-2">
+                        <form
+                          onSubmit={price(l.id)}
+                          className="mt-2 flex flex-wrap items-center gap-2"
+                        >
                           <input
                             name="price"
                             type="number"

@@ -22,7 +22,11 @@ export type EbayConfig = {
 };
 type Fetch = typeof fetch;
 
-export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fetch): ChannelAdapter {
+export function ebayAdapter(
+  base: ChannelAdapter,
+  cfg: EbayConfig,
+  f: Fetch = fetch,
+): ChannelAdapter {
   const host = cfg.production ? "https://api.ebay.com" : "https://api.sandbox.ebay.com";
   let cached: { token: string; until: number } | null = null;
   const send = async (url: string, init: RequestInit, allow404 = false) => {
@@ -30,15 +34,20 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
     try {
       res = await f(url, { ...init, signal: AbortSignal.timeout(15_000) });
     } catch (e) {
-      throw new AmbiguousOutcome(`eBay non ha risposto: ${e instanceof Error ? e.name : "errore di rete"}`);
+      throw new AmbiguousOutcome(
+        `eBay non ha risposto: ${e instanceof Error ? e.name : "errore di rete"}`,
+      );
     }
-    if (res.status >= 500 || res.status === 429) throw new AmbiguousOutcome(`eBay ha risposto ${res.status}`);
+    if (res.status >= 500 || res.status === 429)
+      throw new AmbiguousOutcome(`eBay ha risposto ${res.status}`);
     if (res.status === 404 && allow404) return null;
     const text = await res.text();
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
     if (!res.ok) {
       const m = (body["errors"] as { message?: string }[] | undefined)?.[0]?.message;
-      throw new Error(`eBay ha rifiutato la richiesta (${res.status})${m ? `: ${m.slice(0, 200)}` : ""}.`);
+      throw new Error(
+        `eBay ha rifiutato la richiesta (${res.status})${m ? `: ${m.slice(0, 200)}` : ""}.`,
+      );
     }
     return body;
   };
@@ -53,7 +62,10 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
       body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: cfg.refreshToken }),
     })) as { access_token?: string; expires_in?: number };
     if (!r.access_token) throw new Error("eBay non ha rilasciato un token di accesso.");
-    cached = { token: r.access_token, until: Date.now() + Math.max(60, (r.expires_in ?? 7200) - 300) * 1000 };
+    cached = {
+      token: r.access_token,
+      until: Date.now() + Math.max(60, (r.expires_in ?? 7200) - 300) * 1000,
+    };
     return cached.token;
   };
   const api = async (method: string, path: string, body?: unknown, allow404 = false) =>
@@ -73,7 +85,12 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
     );
   type Offer = { offerId: string; status: string; listing?: { listingId?: string } };
   const offer = async (key: string) => {
-    const r = await api("GET", `/sell/inventory/v1/offer?sku=${encodeURIComponent(key)}&marketplace_id=${cfg.marketplace}`, undefined, true);
+    const r = await api(
+      "GET",
+      `/sell/inventory/v1/offer?sku=${encodeURIComponent(key)}&marketplace_id=${cfg.marketplace}`,
+      undefined,
+      true,
+    );
     return ((r?.["offers"] as Offer[] | undefined) ?? [])[0] ?? null;
   };
   const price = (v: number) => ({ price: { value: v.toFixed(2), currency: "EUR" } });
@@ -88,15 +105,25 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
     async verify() {
       const p = await api("GET", "/sell/account/v1/privilege");
       return p?.["sellerRegistrationCompleted"]
-        ? { ok: true, detail: `Account venditore eBay collegato (${cfg.production ? "produzione" : "ambiente di prova"}).` }
-        : { ok: false, detail: "Account eBay raggiunto, ma la registrazione come venditore non è completa." };
+        ? {
+            ok: true,
+            detail: `Account venditore eBay collegato (${cfg.production ? "produzione" : "ambiente di prova"}).`,
+          }
+        : {
+            ok: false,
+            detail: "Account eBay raggiunto, ma la registrazione come venditore non è completa.",
+          };
     },
     async publish(d, key) {
       // PUT is idempotent by SKU; an offer left by a previous attempt is reused, never duplicated.
       await api("PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(key)}`, {
         availability: { shipToLocationAvailability: { quantity: cfg.quantity } },
         condition: "NEW",
-        product: { title: d.title, description: [d.description, ...d.bullets].join("\n"), imageUrls: d.imageUrls },
+        product: {
+          title: d.title,
+          description: [d.description, ...d.bullets].join("\n"),
+          imageUrls: d.imageUrls,
+        },
       });
       let o = await offer(key);
       if (!o) {
@@ -118,7 +145,8 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
         o = { offerId: String(c?.["offerId"] ?? ""), status: "UNPUBLISHED" };
         if (!o.offerId) throw new Error("eBay non ha restituito l'identificativo dell'offerta.");
       }
-      if (o.status === "PUBLISHED" && o.listing?.listingId) return { externalId: o.listing.listingId };
+      if (o.status === "PUBLISHED" && o.listing?.listingId)
+        return { externalId: o.listing.listingId };
       const pub = await api("POST", `/sell/inventory/v1/offer/${o.offerId}/publish`);
       const id = String(pub?.["listingId"] ?? "");
       if (!id) throw new Error("eBay non ha restituito l'identificativo dell'inserzione.");
@@ -132,19 +160,31 @@ export function ebayAdapter(base: ChannelAdapter, cfg: EbayConfig, f: Fetch = fe
       });
     },
     async fetchOrders(since) {
-      const r = await api("GET", `/sell/fulfillment/v1/order?limit=50&filter=${encodeURIComponent(`creationdate:[${since}..]`)}`);
-      type O = { orderId: string; creationDate?: string; orderFulfillmentStatus?: string; orderPaymentStatus?: string; pricingSummary?: { total?: { value?: string; currency?: string } }; lineItems?: { title?: string; quantity?: number; sku?: string }[] };
-      return ((r?.["orders"] as O[] | undefined) ?? []).map(
-        (o): ChannelOrder => ({
-          externalId: o.orderId,
-          reference: o.orderId,
-          status: [o.orderPaymentStatus, o.orderFulfillmentStatus].filter(Boolean).join(" · "),
-          total: o.pricingSummary?.total?.value ? Number(o.pricingSummary.total.value) : null,
-          currency: o.pricingSummary?.total?.currency ?? "EUR",
-          placedAt: o.creationDate ?? null,
-          items: (o.lineItems ?? []).map((i) => ({ title: i.title ?? "", quantity: i.quantity ?? 0, sku: i.sku ?? "" })),
-        }),
+      const r = await api(
+        "GET",
+        `/sell/fulfillment/v1/order?limit=50&filter=${encodeURIComponent(`creationdate:[${since}..]`)}`,
       );
+      type O = {
+        orderId: string;
+        creationDate?: string;
+        orderFulfillmentStatus?: string;
+        orderPaymentStatus?: string;
+        pricingSummary?: { total?: { value?: string; currency?: string } };
+        lineItems?: { title?: string; quantity?: number; sku?: string }[];
+      };
+      return ((r?.["orders"] as O[] | undefined) ?? []).map((o): ChannelOrder => ({
+        externalId: o.orderId,
+        reference: o.orderId,
+        status: [o.orderPaymentStatus, o.orderFulfillmentStatus].filter(Boolean).join(" · "),
+        total: o.pricingSummary?.total?.value ? Number(o.pricingSummary.total.value) : null,
+        currency: o.pricingSummary?.total?.currency ?? "EUR",
+        placedAt: o.creationDate ?? null,
+        items: (o.lineItems ?? []).map((i) => ({
+          title: i.title ?? "",
+          quantity: i.quantity ?? 0,
+          sku: i.sku ?? "",
+        })),
+      }));
     },
   };
 }

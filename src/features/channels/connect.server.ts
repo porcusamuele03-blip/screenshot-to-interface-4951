@@ -14,7 +14,9 @@ export function integrationStatus(ownerId: string, env: Env = process.env) {
   const authorised = !!env["COMMERCE_OWNER_ID"] && env["COMMERCE_OWNER_ID"] === ownerId;
   const shopify = [
     ...need(env, ["SHOPIFY_STORE_DOMAIN"]),
-    ...(env["SHOPIFY_ADMIN_TOKEN"] ? [] : need(env, ["SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET"])),
+    ...(env["SHOPIFY_ADMIN_TOKEN"]
+      ? []
+      : need(env, ["SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET"])),
   ];
   const ebay = need(env, [
     "EBAY_CLIENT_ID",
@@ -38,12 +40,22 @@ export function integrationStatus(ownerId: string, env: Env = process.env) {
     authorised,
     channels: [
       row("shopify", shopify, "Negozio di sviluppo gratuito utilizzabile per le prove."),
-      row("ebay", ebay, env["EBAY_ENV"] === "production" ? "Ambiente di produzione." : "Ambiente di prova (sandbox) finché EBAY_ENV non è «production»."),
+      row(
+        "ebay",
+        ebay,
+        env["EBAY_ENV"] === "production"
+          ? "Ambiente di produzione."
+          : "Ambiente di prova (sandbox) finché EBAY_ENV non è «production».",
+      ),
     ],
   };
 }
 
-export function connectedAdapters(ownerId: string, env: Env = process.env, f: typeof fetch = fetch): Record<string, ChannelAdapter> {
+export function connectedAdapters(
+  ownerId: string,
+  env: Env = process.env,
+  f: typeof fetch = fetch,
+): Record<string, ChannelAdapter> {
   const s = integrationStatus(ownerId, env);
   const out = { ...ADAPTERS };
   const on = (c: string) => s.channels.find((x) => x.channel === c)?.connected;

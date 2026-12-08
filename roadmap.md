@@ -39,4 +39,14 @@
 - [x] G: 83 test, prova reale unica su dati salvati (3 chiamate AI, 0 Exa)
 - [ ] Worker orario attivo solo dopo la pubblicazione del sito (decisione del proprietario)
 - [ ] Nessun marketplace collegato: servono integrazioni autorizzate; commissioni Shopify/Subito ancora da verificare
-- [ ] La chat libera del Manager usa ancora direttamente il Gateway (da portare su RawModel prima di lasciare Lovable)
+- [x] Chat libera del Manager portata su RawModel
+
+## Macrofase 6–7 — operatività reale e indipendenza
+- [x] A: ricerca autonoma del Manager in coda, frequenza configurabile, senza selezione preventiva
+- [x] B: capitale/prelievi distinti da ricavi e profitto, dati economici manuali, approvazione atomica, ricontrollo prima di pubblicare
+- [x] C: adattatori Shopify ed eBay, registro inserzioni con riconciliazione, lettura ordini, prezzo previa approvazione
+- [x] D: Manager su RawModel, Exa con chiave diretta, `.env.example`, guida, script dati
+- [x] E/F: 114 test, prova reale unica del processo autonomo
+- [ ] Shopify/eBay mai provati con un account reale: servono le credenziali del proprietario (vedi `.env.example`)
+- [ ] eBay richiede immagini: le inserzioni non ne contengono ancora
+- [ ] Worker orario attivo solo dopo la pubblicazione del sito

@@ -678,7 +678,10 @@ describe("Macrofase 6-7: autonomous research task", () => {
     const w = world();
     add(w);
     const asked: string[] = [];
-    const r = await w.run(undefined, async (m) => (asked.push(m), { esito: "rapporto", raccomandazioni: [] }));
+    const r = await w.run(
+      undefined,
+      async (m) => (asked.push(m), { esito: "rapporto", raccomandazioni: [] }),
+    );
     expect(r).toMatchObject({ status: "completata", title: "Ricerca autonoma" });
     expect(asked).toEqual(["Ricerca autonoma — nuove opportunità."]);
     expect(w.tasks.find((t) => t.id === "auto1")!.result).toMatchObject({ esito: "rapporto" });

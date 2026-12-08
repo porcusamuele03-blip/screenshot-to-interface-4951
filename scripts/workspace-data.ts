@@ -33,7 +33,9 @@ const [mode, a, b] = process.argv.slice(2);
 const url = process.env["SUPABASE_URL"];
 const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
 if (!url || !key || !mode || !a) {
-  console.error("Usage: export <owner_id> <file> | import <file> [new_owner_id]; set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  console.error(
+    "Usage: export <owner_id> <file> | import <file> [new_owner_id]; set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+  );
   process.exit(1);
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
@@ -43,7 +45,12 @@ if (mode === "export") {
   for (const t of TABLES) {
     const rows: unknown[] = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from(t).select("*").eq("owner_id", a).order("id").range(from, from + 999);
+      const { data, error } = await db
+        .from(t)
+        .select("*")
+        .eq("owner_id", a)
+        .order("id")
+        .range(from, from + 999);
       if (error) throw new Error(`${t}: ${error.message}`);
       rows.push(...(data ?? []));
       if ((data ?? []).length < 1000) break;
@@ -51,9 +58,14 @@ if (mode === "export") {
     out[t] = rows;
     console.log(`${t}: ${rows.length}`);
   }
-  writeFileSync(b ?? "workspace.json", JSON.stringify({ exportedAt: new Date().toISOString(), owner: a, tables: out }, null, 1));
+  writeFileSync(
+    b ?? "workspace.json",
+    JSON.stringify({ exportedAt: new Date().toISOString(), owner: a, tables: out }, null, 1),
+  );
 } else if (mode === "import") {
-  const file = JSON.parse(readFileSync(a, "utf8")) as { tables: Record<string, Record<string, unknown>[]> };
+  const file = JSON.parse(readFileSync(a, "utf8")) as {
+    tables: Record<string, Record<string, unknown>[]>;
+  };
   for (const t of TABLES) {
     const rows = (file.tables[t] ?? []).map((r) => (b ? { ...r, owner_id: b } : r));
     for (let i = 0; i < rows.length; i += 200) {

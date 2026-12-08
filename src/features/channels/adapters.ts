@@ -84,8 +84,7 @@ export const csvCell = (c: string | number) => {
   return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 };
 const csv = (cells: (string | number)[]) => cells.map(csvCell).join(",");
-export const escapeHtml = (t: string) =>
-  t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Listing body as HTML: every text is escaped, so no tag or script from a web source survives. */
 export const listingHtml = (d: ListingDraft) =>
   `<p>${escapeHtml(d.description)}</p>${d.bullets.length ? `<ul>${d.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>` : ""}`;

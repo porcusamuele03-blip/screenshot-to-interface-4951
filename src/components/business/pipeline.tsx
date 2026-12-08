@@ -240,7 +240,11 @@ export function CommercePipeline() {
               onChange={(e) =>
                 void change((s) => {
                   s.settings.researchEveryDays = Number(e.target.value);
-                  return logChange(s, `Frequenza della ricerca autonoma: ${e.target.value} giorni`, "settings");
+                  return logChange(
+                    s,
+                    `Frequenza della ricerca autonoma: ${e.target.value} giorni`,
+                    "settings",
+                  );
                 })
               }
             >
@@ -269,9 +273,10 @@ export function CommercePipeline() {
               Pianifica ricerca ora
             </Button>
             <span className="basis-full text-muted-foreground">
-              Con l'autonomia attiva il Manager pianifica da solo nuove ricerche, fornitori alternativi e
-              rivalutazioni dei dati scaduti, una alla volta e mai più spesso della frequenza scelta, entro i
-              limiti AI ed Exa esistenti. Non seleziona prodotti: la scelta commerciale resta tua.
+              Con l'autonomia attiva il Manager pianifica da solo nuove ricerche, fornitori
+              alternativi e rivalutazioni dei dati scaduti, una alla volta e mai più spesso della
+              frequenza scelta, entro i limiti AI ed Exa esistenti. Non seleziona prodotti: la
+              scelta commerciale resta tua.
             </span>
           </div>
 

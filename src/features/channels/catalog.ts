@@ -22,10 +22,15 @@ export const CHANNELS: SalesChannel[] = [
     id: "own_store",
     name: "Negozio online proprietario",
     rules: {
-      dropshipping: { status: "ammesso", reason: "Nessun regolamento di marketplace terzo; restano gli obblighi legali e fiscali del venditore." },
+      dropshipping: {
+        status: "ammesso",
+        reason:
+          "Nessun regolamento di marketplace terzo; restano gli obblighi legali e fiscali del venditore.",
+      },
       rivendita: { status: "ammesso", reason: "Nessun regolamento di marketplace terzo." },
     },
-    sellerRequirements: "Partita IVA e obblighi per la vendita online a consumatori: da verificare con un consulente.",
+    sellerRequirements:
+      "Partita IVA e obblighi per la vendita online a consumatori: da verificare con un consulente.",
     fees: {
       commissionRate: known(0, "verificato", "nessuna commissione di marketplace"),
       commissionFixed: known(0, "verificato", "nessuna commissione di marketplace"),
@@ -34,7 +39,8 @@ export const CHANNELS: SalesChannel[] = [
       paymentFixed: known(0.25, "verificato", "Stripe, carte standard SEE"),
       payoutDelayDays: missing(),
     },
-    feesNote: "Pagamenti: Stripe 1,5% + 0,25 € per carte standard SEE (carte premium 2,8% + 0,25 €). Costi della piattaforma del negozio esclusi.",
+    feesNote:
+      "Pagamenti: Stripe 1,5% + 0,25 € per carte standard SEE (carte premium 2,8% + 0,25 €). Costi della piattaforma del negozio esclusi.",
     technical: "solo valutazione",
     ruleSource: STRIPE,
     ruleCheckedAt: "2026-12-06",
@@ -56,7 +62,8 @@ export const CHANNELS: SalesChannel[] = [
     rules: {
       dropshipping: {
         status: "da verificare",
-        reason: "Ammesso solo con accordo con un grossista prima della pubblicazione; vietato acquistare da altri rivenditori o marketplace.",
+        reason:
+          "Ammesso solo con accordo con un grossista prima della pubblicazione; vietato acquistare da altri rivenditori o marketplace.",
       },
     },
     excludedSupplierTypes: ["rivenditore"],
@@ -73,7 +80,8 @@ export const CHANNELS: SalesChannel[] = [
     rules: {
       dropshipping: {
         status: "da verificare",
-        reason: "Il venditore deve essere l'unico venditore registrato su documenti e imballi e gestire i resi; vietato far spedire da un altro rivenditore.",
+        reason:
+          "Il venditore deve essere l'unico venditore registrato su documenti e imballi e gestire i resi; vietato far spedire da un altro rivenditore.",
       },
     },
     excludedSupplierTypes: ["rivenditore"],
@@ -81,7 +89,8 @@ export const CHANNELS: SalesChannel[] = [
     fees: unknownFees(),
     feesNote: "Commissioni non verificate da fonte ufficiale.",
     technical: "non disponibile",
-    ruleSource: "https://sellercentral-europe.amazon.com/seller-forums/discussions/t/9bc38a9bcfabf574eb999862ec892dea",
+    ruleSource:
+      "https://sellercentral-europe.amazon.com/seller-forums/discussions/t/9bc38a9bcfabf574eb999862ec892dea",
     ruleCheckedAt: "2026-12-06",
   },
   {
@@ -90,9 +99,13 @@ export const CHANNELS: SalesChannel[] = [
     rules: {
       dropshipping: {
         status: "escluso",
-        reason: "Vietati articoli nuovi acquistati per la rivendita e articoli \"ordinabili\" non posseduti, anche per i venditori Pro.",
+        reason:
+          'Vietati articoli nuovi acquistati per la rivendita e articoli "ordinabili" non posseduti, anche per i venditori Pro.',
       },
-      rivendita: { status: "escluso", reason: "Vietata la rivendita di stock nuovo acquistato per profitto." },
+      rivendita: {
+        status: "escluso",
+        reason: "Vietata la rivendita di stock nuovo acquistato per profitto.",
+      },
     },
     sellerRequirements: "Account Pro per attività professionale.",
     fees: unknownFees(),

@@ -83,7 +83,8 @@ export function recomputeWithManual(i: {
     rec[0]?.economics ??
     channels
       .filter((c) => c.status !== "escluso" && c.economics.calculable)
-      .sort((a, b) => (b.economics.contribution ?? 0) - (a.economics.contribution ?? 0))[0]?.economics ??
+      .sort((a, b) => (b.economics.contribution ?? 0) - (a.economics.contribution ?? 0))[0]
+      ?.economics ??
     channels.find((c) => c.status !== "escluso")?.economics ??
     channels[0]!.economics;
   const { classification, blockers } = classify({
@@ -93,12 +94,24 @@ export function recomputeWithManual(i: {
     complianceIssue: i.complianceIssue,
     compatibleChannels: rec.length,
     pendingChannels: channels.filter((c) => c.status === "da verificare").length,
-    essentialMissing: lead.missing.filter((m) => !m.includes("commission") && !m.includes("pagamento")),
+    essentialMissing: lead.missing.filter(
+      (m) => !m.includes("commission") && !m.includes("pagamento"),
+    ),
     reliability: i.reliability,
     pricesFresh: true,
   });
   const origin = Object.fromEntries(
-    (["salePriceGross", "purchaseUnit", "shippingToCustomer", "moq"] as const).map((k) => [k, base[k].status]),
+    (["salePriceGross", "purchaseUnit", "shippingToCustomer", "moq"] as const).map((k) => [
+      k,
+      base[k].status,
+    ]),
   );
-  return { channels, economics: lead, classification, blockers, origin, salePrice: base.salePriceGross };
+  return {
+    channels,
+    economics: lead,
+    classification,
+    blockers,
+    origin,
+    salePrice: base.salePriceGross,
+  };
 }
