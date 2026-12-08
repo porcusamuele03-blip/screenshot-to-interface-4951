@@ -80,6 +80,7 @@ export const connectionLabel = (a: ChannelAdapter) => (a.publish ? "collegato" :
 
 /** Spreadsheet formula injection: a cell starting with = + - @ tab or CR is neutralised with a leading apostrophe. */
 export const csvCell = (c: string | number) => {
+  // eslint-disable-next-line no-control-regex -- control characters are stripped on purpose
   const v = String(c).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
   return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 };
