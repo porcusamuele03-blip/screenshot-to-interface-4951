@@ -22,6 +22,13 @@
       "when": 1796578134800,
       "tag": "0002_phase3_products_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796758690525,
+      "tag": "0003_phase4_commerce_pipeline",
+      "breakpoints": true
     }
   ]
 }

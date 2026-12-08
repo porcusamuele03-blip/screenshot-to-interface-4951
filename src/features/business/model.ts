@@ -54,6 +54,8 @@ export const stateSchema = z.object({
     operationLimit: z.number().nonnegative(),
     stopped: z.boolean(),
     notifications: z.boolean(),
+    // Periodic autonomy: off unless the owner turns it on. It only analyses, prepares and proposes.
+    autonomy: z.boolean().default(false),
     // Commercial parameters (Fase 3). Budget excludes advertising; VAT and returns are configurable hypotheses.
     commerce: z
       .object({
@@ -190,6 +192,7 @@ export function emptyState(): BusinessState {
       operationLimit: 0,
       stopped: false,
       notifications: true,
+      autonomy: false,
       commerce: { ...defaultCommerce },
     },
     products: [],

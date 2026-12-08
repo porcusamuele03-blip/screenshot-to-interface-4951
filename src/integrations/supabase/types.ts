@@ -14,6 +14,94 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_tasks: {
+        Row: {
+          agent: string
+          attempts: number
+          business_id: string
+          completed_at: string | null
+          created_at: string
+          dedupe_key: string
+          depends_on: string[]
+          error: string | null
+          id: string
+          input: NonNullable<Json>
+          locked_at: string | null
+          max_attempts: number
+          owner_id: string
+          priority: number
+          result: Json | null
+          scheduled_at: string
+          sources: NonNullable<Json>
+          status: string
+          step: string
+          title: string
+          workflow_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agent: string
+          attempts?: number
+          business_id: string
+          completed_at?: string | null
+          created_at?: string
+          dedupe_key: string
+          depends_on?: string[]
+          error?: string | null
+          id?: string
+          input?: NonNullable<Json>
+          locked_at?: string | null
+          max_attempts?: number
+          owner_id: string
+          priority?: number
+          result?: Json | null
+          scheduled_at?: string
+          sources?: NonNullable<Json>
+          status?: string
+          step: string
+          title: string
+          workflow_id?: string | null
+        }
+        Update: {
+          agent?: string
+          attempts?: number
+          business_id?: string
+          completed_at?: string | null
+          created_at?: string
+          dedupe_key?: string
+          depends_on?: string[]
+          error?: string | null
+          id?: string
+          input?: NonNullable<Json>
+          locked_at?: string | null
+          max_attempts?: number
+          owner_id?: string
+          priority?: number
+          result?: Json | null
+          scheduled_at?: string
+          sources?: NonNullable<Json>
+          status?: string
+          step?: string
+          title?: string
+          workflow_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_tasks_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tasks_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_usage: {
         Row: {
           cost_eur: number
@@ -206,6 +294,108 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      operation_approvals: {
+        Row: {
+          amount: number | null
+          business_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          kind: string
+          owner_id: string
+          payload: NonNullable<Json>
+          payload_hash: string
+          status: string
+          task_id: string | null
+          title: string
+          used_at: string | null
+          workflow_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          business_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          kind: string
+          owner_id: string
+          payload: NonNullable<Json>
+          payload_hash: string
+          status?: string
+          task_id?: string | null
+          title: string
+          used_at?: string | null
+          workflow_id?: string | null
+        }
+        Update: {
+          amount?: number | null
+          business_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          kind?: string
+          owner_id?: string
+          payload?: NonNullable<Json>
+          payload_hash?: string
+          status?: string
+          task_id?: string | null
+          title?: string
+          used_at?: string | null
+          workflow_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_approvals_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_approvals_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "agent_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_approvals_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_log: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          owner_id: string
+          ref: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string
+          id?: string
+          kind: string
+          owner_id: string
+          ref?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          owner_id?: string
+          ref?: string | null
+        }
+        Relationships: []
       }
       opportunity_offers: {
         Row: {
@@ -434,11 +624,65 @@ export type Database = {
           },
         ]
       }
+      workflows: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          opportunity_id: string | null
+          owner_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          opportunity_id?: string | null
+          owner_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          opportunity_id?: string | null
+          owner_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflows_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflows_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "product_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_agent_task: { Args: { p_owner: string }; Returns: Json }
+      consume_operation_approval: {
+        Args: { p_hash: string; p_id: string; p_kind: string; p_owner: string }
+        Returns: boolean
+      }
       reserve_ai_call: {
         Args: {
           p_daily: number

@@ -28,3 +28,15 @@
 ## Next stages, outside this first MVP
 - Normalize domain tables and introduce protected team roles and immutable audit records before multi-user operations.
 - Connect Shopify, n8n, advertising, communications and payment providers separately, preserving human approvals.
+
+## Macrofase 4–5 — motore commerciale e autonomia
+- [x] A: Marketing, Vendite, Finanza e Assistenza eseguibili sul motore comune
+- [x] B: processo commerciale persistente e riprendibile
+- [x] C: coda attività, pianificazione del Manager, worker orario (autonomia spenta di default)
+- [x] D: adattatori di canale ed esportazione inserzioni
+- [x] E: approvazioni vincolanti lato server e posizione di budget
+- [x] F: provider AI separato e guida `docs/SELF_HOSTING.md`
+- [x] G: 83 test, prova reale unica su dati salvati (3 chiamate AI, 0 Exa)
+- [ ] Worker orario attivo solo dopo la pubblicazione del sito (decisione del proprietario)
+- [ ] Nessun marketplace collegato: servono integrazioni autorizzate; commissioni Shopify/Subito ancora da verificare
+- [ ] La chat libera del Manager usa ancora direttamente il Gateway (da portare su RawModel prima di lasciare Lovable)

@@ -4,6 +4,7 @@ import { ExternalLink, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useBusiness } from "@/features/business/provider";
 import { getOpportunities, setOpportunityStatus } from "@/features/business/manager.functions";
+import { startCommerceWorkflow } from "@/features/commerce/pipeline.functions";
 import { euro, logChange, newId } from "@/features/business/model";
 import type { Economics } from "@/features/business/economics";
 import type { VerifiedFact } from "@/features/business/sourcing";
@@ -38,6 +39,19 @@ export function RealOpportunities() {
   const { demo, user, change, busy } = useBusiness();
   const load = useServerFn(getOpportunities);
   const setStatus = useServerFn(setOpportunityStatus);
+  const start = useServerFn(startCommerceWorkflow);
+  async function begin(id: string) {
+    setPending(id);
+    try {
+      const r = await start({ data: { opportunityId: id } });
+      if (r.ok) toast.success("Processo commerciale avviato. Seguilo in Automazioni: nessuna azione esterna.");
+      else toast.error(r.error);
+    } catch {
+      toast.error("Processo non avviato. Riprova.");
+    } finally {
+      setPending("");
+    }
+  }
   const [rows, setRows] = useState<Rows | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -198,6 +212,11 @@ export function RealOpportunities() {
                       Scarta
                     </Button>
                   </div>
+                )}
+                {o.status === "selezionata" && (
+                  <Button size="sm" className="mt-3" disabled={busy || pending === o.id} onClick={() => begin(o.id)}>
+                    Avvia processo commerciale
+                  </Button>
                 )}
               </article>
             );

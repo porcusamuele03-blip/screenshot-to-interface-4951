@@ -269,7 +269,7 @@ export function Dashboard() {
           subtitle={
             demo
               ? "6 agenti specializzati · Simulazione"
-              : "Manager + Ricerca di mercato AI · Altri agenti manuali"
+              : "Manager e sei agenti AI · Azioni esterne solo con approvazione"
           }
           action={
             <Button asChild variant="ghost" size="icon">

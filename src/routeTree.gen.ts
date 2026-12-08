@@ -20,6 +20,7 @@ import { Route as ManagerRouteImport } from './routes/manager'
 import { Route as ProdottiRouteImport } from './routes/prodotti'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ProdottiIdRouteImport } from './routes/prodotti_.$id'
+import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -76,6 +77,11 @@ const ProdottiIdRoute = ProdottiIdRouteImport.update({
   path: '/prodotti/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
+  id: '/api/public/agent-worker',
+  path: '/api/public/agent-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/prodotti': typeof ProdottiRoute
   '/report': typeof ReportRoute
   '/prodotti/$id': typeof ProdottiIdRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/prodotti': typeof ProdottiRoute
   '/report': typeof ReportRoute
   '/prodotti/$id': typeof ProdottiIdRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/prodotti': typeof ProdottiRoute
   '/report': typeof ReportRoute
   '/prodotti_/$id': typeof ProdottiIdRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/prodotti'
     | '/report'
     | '/prodotti/$id'
+    | '/api/public/agent-worker'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
     | '/prodotti'
     | '/report'
     | '/prodotti/$id'
+    | '/api/public/agent-worker'
   id:
     | '__root__'
     | '/'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/prodotti'
     | '/report'
     | '/prodotti_/$id'
+    | '/api/public/agent-worker'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +183,7 @@ export interface RootRouteChildren {
   ProdottiRoute: typeof ProdottiRoute
   ReportRoute: typeof ReportRoute
   ProdottiIdRoute: typeof ProdottiIdRoute
+  ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProdottiIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/agent-worker': {
+      id: '/api/public/agent-worker'
+      path: '/api/public/agent-worker'
+      fullPath: '/api/public/agent-worker'
+      preLoaderRoute: typeof ApiPublicAgentWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -267,6 +287,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProdottiRoute: ProdottiRoute,
   ReportRoute: ReportRoute,
   ProdottiIdRoute: ProdottiIdRoute,
+  ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

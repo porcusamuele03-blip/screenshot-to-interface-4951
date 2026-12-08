@@ -9,17 +9,17 @@ export type AgentCapability = {
   id: AgentId;
   executable: boolean;
   usesWeb: boolean;
-  // Future autonomy hook: periodic runs are declared but never scheduled in Fase 3.
+  // Future autonomy hook: periodic runs go through the task queue and stay off until the owner enables autonomy.
   schedule: "manuale" | "periodica (non attiva)";
 };
 
 export const AGENT_REGISTRY: Record<AgentId, AgentCapability> = {
   market: { id: "market", executable: true, usesWeb: true, schedule: "manuale" },
   product: { id: "product", executable: true, usesWeb: true, schedule: "manuale" },
-  marketing: { id: "marketing", executable: false, usesWeb: false, schedule: "manuale" },
-  sales: { id: "sales", executable: false, usesWeb: false, schedule: "manuale" },
-  support: { id: "support", executable: false, usesWeb: false, schedule: "manuale" },
-  finance: { id: "finance", executable: false, usesWeb: false, schedule: "manuale" },
+  marketing: { id: "marketing", executable: true, usesWeb: false, schedule: "manuale" },
+  sales: { id: "sales", executable: true, usesWeb: false, schedule: "manuale" },
+  support: { id: "support", executable: true, usesWeb: false, schedule: "manuale" },
+  finance: { id: "finance", executable: true, usesWeb: false, schedule: "manuale" },
 };
 
 export const ORCHESTRATION_LIMITS = { agentsPerMessage: 2, delegationDepth: 1 } as const;

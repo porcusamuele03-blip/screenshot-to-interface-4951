@@ -346,7 +346,9 @@ export function Agents() {
                 {AGENT_REGISTRY[a.id as AgentId]?.executable
                   ? demo
                     ? "Demo · L’AI si attiva soltanto nello spazio reale"
-                    : "AI attiva · Ricerca web in sola lettura · Nessuna azione esterna"
+                    : AGENT_REGISTRY[a.id as AgentId]?.usesWeb
+                      ? "AI attiva · Ricerca web in sola lettura · Nessuna azione esterna"
+                      : "AI attiva · Prepara e propone · Ogni azione esterna richiede approvazione"
                   : "Solo attività manuali · Azioni esterne disabilitate"}
               </p>
             </div>
@@ -359,7 +361,7 @@ export function Agents() {
         title={agent?.name ?? "Agente"}
         description={
           agent && AGENT_REGISTRY[agent.id as AgentId]?.executable
-            ? "Agente AI attivo: ricerca web reale in sola lettura, coordinata dal Manager. Nessun acquisto, pagamento, pubblicazione o contatto."
+            ? "Agente AI attivo, coordinato dal Manager: analizza, prepara e propone. Nessun acquisto, pagamento, pubblicazione o contatto senza la tua approvazione."
             : "Questo agente supporta soltanto attività manuali, senza esecuzione AI o strumenti esterni."
         }
       >
